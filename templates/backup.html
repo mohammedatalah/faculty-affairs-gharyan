@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow"><h1>النسخ الاحتياطي</h1>
+<p>تضم النسخة قاعدة البيانات وكل الوثائق المرفوعة في ملف واحد. يُنصح بأخذ نسخة أسبوعياً على الأقل، ونقلها إلى قرص خارجي (فلاشة) يُحفظ في مكان آخر.</p>
+<form method="post">{% csrf_token %}<button class="btn primary">إنشاء نسخة احتياطية الآن</button></form>
+<p class="muted">مجلد النسخ على الجهاز: <code>{{ folder }}</code></p>
+<table><tr><th>النسخة</th><th>الحجم</th><th></th></tr>{% for b in backups %}<tr><td>{{ b.name }}</td><td>{{ b.stat.st_size|filesizeformat }}</td><td><a href="{% url 'backup_download' b.name %}">تنزيل</a></td></tr>{% empty %}<tr><td colspan="3" class="muted">لا توجد نسخ بعد.</td></tr>{% endfor %}</table>
+<h3>الاستعادة</h3><p class="muted">لاستعادة نسخة: أغلق المنظومة، فك ضغط ملف النسخة داخل مجلد <code>data</code> بدل محتواه الحالي، ثم شغّل المنظومة.</p>
+</div>
+{% endblock %}

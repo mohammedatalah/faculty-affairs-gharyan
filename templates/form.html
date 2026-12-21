@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow">
+  <h1>{{ title }}</h1>
+  <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} class="grid-form">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field {% if field.field.widget.input_type == 'checkbox' %}checkbox{% endif %} {% if field.errors %}has-error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+        {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn primary">حفظ</button>
+      {% if setup %}{% elif member %}<a class="btn" href="{% url 'member_detail' member.pk %}{% if tab %}?tab={{ tab }}{% endif %}">إلغاء</a>
+      {% else %}<a class="btn" href="{% url 'member_list' %}">إلغاء</a>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

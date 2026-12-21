@@ -1,0 +1,174 @@
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm
+
+from . import models as m
+
+
+class DateInput(forms.DateInput):
+    input_type = "date"
+
+    def __init__(self, **kwargs):
+        super().__init__(format="%Y-%m-%d", **kwargs)
+
+
+class StyledMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            if isinstance(field, forms.DateField):
+                field.widget = DateInput()
+            w = field.widget
+            if isinstance(w, forms.CheckboxInput):
+                w.attrs["class"] = "check"
+            else:
+                w.attrs["class"] = "input"
+            if isinstance(w, forms.Textarea):
+                w.attrs["rows"] = 3
+
+
+class LoginForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "اسم المستخدم"
+        self.fields["password"].label = "كلمة المرور"
+        for f in self.fields.values():
+            f.widget.attrs["class"] = "input"
+
+
+class MemberForm(StyledMixin, forms.ModelForm):
+    appointment_year = forms.IntegerField(
+        label="أو سنة التعيين فقط", required=False, min_value=1950, max_value=2100,
+        help_text="إن لم يُعرف اليوم والشهر")
+
+    class Meta:
+        model = m.Member
+        fields = ["full_name", "member_type", "department", "specialization", "highest_qualification",
+                  "current_rank", "rank_date", "appointment_date", "appointment_year", "start_date",
+                  "employment_status", "employee_no", "paper_file_no", "national_id", "gender",
+                  "birth_date", "phone", "email", "address", "notes"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["department"].queryset = m.Department.objects.filter(is_active=True)
+        inst = self.instance
+        if inst.pk and inst.appointment_year_only and inst.appointment_date:
+            self.initial["appointment_year"] = inst.appointment_date.year
+            self.initial["appointment_date"] = None
+
+    def clean(self):
+        data = super().clean()
+        year = data.get("appointment_year")
+        if year and not data.get("appointment_date"):
+            from datetime import date
+            data["appointment_date"] = date(year, 1, 1)
+            self.instance.appointment_year_only = True
+        elif data.get("appointment_date"):
+            self.instance.appointment_year_only = False
+        return data
+
+
+class QualificationForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.Qualification
+        fields = ["degree", "field", "institution", "country", "award_year", "equivalency_ref"]
+
+
+class ContractForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.Contract
+        fields = ["contract_type", "start_date", "end_date", "duration_months", "decision_no",
+                  "decision_date", "status", "renews", "notes"]
+
+    def __init__(self, *args, member=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        member = member or getattr(self.instance, "member", None)
+        qs = m.Contract.objects.filter(member=member) if member else m.Contract.objects.none()
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        self.fields["renews"].queryset = qs
+
+    def clean(self):
+        data = super().clean()
+        s, e = data.get("start_date"), data.get("end_date")
+        if s and e and e < s:
+            self.add_error("end_date", "تاريخ النهاية قبل تاريخ البداية")
+        return data
+
+
+class PromotionForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.Promotion
+        fields = ["from_rank", "to_rank", "stage", "expected_review_date", "submitted_date",
+                  "decision_no", "decision_date", "effective_date", "notes"]
+
+
+class ResearchForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.ResearchOutput
+        fields = ["title", "journal", "published_date", "is_peer_reviewed", "not_from_thesis",
+                  "used_in_promotion"]
+
+    def __init__(self, *args, member=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        member = member or getattr(self.instance, "member", None)
+        self.fields["used_in_promotion"].queryset = (
+            m.Promotion.objects.filter(member=member) if member else m.Promotion.objects.none())
+
+
+class ActionForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.Action
+        fields = ["action_type", "status", "start_date", "end_date", "due_date", "executed_date",
+                  "decision_no", "decision_date", "required_step", "assigned_to", "target_date",
+                  "closed_date", "notes"]
+
+
+ALLOWED_EXT = {"pdf", "jpg", "jpeg", "png", "tif", "tiff", "doc", "docx", "xls", "xlsx"}
+
+
+def validate_upload(f):
+    ext = f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
+    if ext not in ALLOWED_EXT:
+        raise forms.ValidationError("نوع الملف غير مسموح. المسموح: PDF، Word، Excel، الصور")
+    if f.size > 50 * 1024 * 1024:
+        raise forms.ValidationError("حجم الملف أكبر من 50 ميجابايت")
+
+
+class DocumentForm(StyledMixin, forms.ModelForm):
+    file = forms.FileField(label="الملف", validators=[validate_upload])
+
+    class Meta:
+        model = m.Document
+        fields = ["document_type", "title", "doc_date", "decision_no", "issuer", "promotion",
+                  "contract", "action"]
+
+    def __init__(self, *args, member=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["promotion"].queryset = m.Promotion.objects.filter(member=member)
+        self.fields["contract"].queryset = m.Contract.objects.filter(member=member)
+        self.fields["action"].queryset = m.Action.objects.filter(member=member)
+        self.fields["document_type"].label_from_instance = (
+            lambda t: f"{t.get_scope_display()} — {t.category} — {t.name}")
+
+
+class DocumentMetaForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = m.Document
+        fields = ["document_type", "title", "doc_date", "decision_no", "issuer", "promotion",
+                  "contract", "action"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        member = self.instance.member
+        self.fields["promotion"].queryset = m.Promotion.objects.filter(member=member)
+        self.fields["contract"].queryset = m.Contract.objects.filter(member=member)
+        self.fields["action"].queryset = m.Action.objects.filter(member=member)
+
+
+class VersionForm(StyledMixin, forms.Form):
+    file = forms.FileField(label="الملف الجديد", validators=[validate_upload])
+    change_reason = forms.CharField(label="سبب النسخة الجديدة", max_length=200)
+
+
+class ImportForm(StyledMixin, forms.Form):
+    file = forms.FileField(label="ملف Excel أو CSV")

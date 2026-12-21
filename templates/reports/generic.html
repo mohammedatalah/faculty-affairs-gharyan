@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load ui %}
+{% block content %}
+<div class="print-head">{{ INSTITUTE }} — مكتب شؤون أعضاء هيئة التدريس</div>
+<div class="head-row"><h1>{{ title }}</h1><div class="no-print"><a class="btn" href="{% url 'reports' %}">كل التقارير</a> <button class="btn primary" onclick="window.print()">طباعة</button></div></div>
+<form class="filters no-print" method="get">
+<select class="input" name="department"><option value="">كل الأقسام</option>{% for d in departments %}<option value="{{ d.pk }}" {% if request.GET.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+{% if kind == "contracts" %}<select class="input" name="days">{% for d in "30,60,90,180"|make_list_csv %}<option value="{{ d }}" {% if days|stringformat:"s" == d %}selected{% endif %}>خلال {{ d }} يوماً</option>{% endfor %}</select>{% endif %}
+{% if kind == "promotions" %}<select class="input" name="days">{% for d in "90,180,365,730"|make_list_csv %}<option value="{{ d }}" {% if days|stringformat:"s" == d %}selected{% endif %}>خلال {{ d }} يوماً</option>{% endfor %}</select>{% endif %}
+<button class="btn">عرض</button></form>
+<p class="muted">تاريخ التقرير: {{ today|date:"Y-m-d" }}</p>
+
+{% if groups %}{% for key, rows in groups.items %}<h2>{{ key }} <small class="muted">({{ rows|length }})</small></h2>
+<table><tr><th>ت</th><th>الاسم</th><th>الصفة</th>{% if kind == 'by_rank' %}<th>القسم</th>{% else %}<th>الدرجة العلمية</th>{% endif %}<th>المؤهل</th><th>التخصص</th><th>تاريخ التعيين</th></tr>
+{% for x in rows %}<tr><td>{{ forloop.counter }}</td><td>{{ x.full_name }}</td><td>{{ x.get_member_type_display }}</td><td>{% if kind == 'by_rank' %}{{ x.department }}{% else %}{{ x.current_rank|default:"" }}{% endif %}</td><td>{{ x.get_highest_qualification_display }}</td><td>{{ x.specialization }}</td><td>{% if x.appointment_year_only %}{{ x.appointment_date|date:"Y" }}{% else %}{{ x.appointment_date|date:"Y-m-d" }}{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
+
+{% elif kind == "missing_docs" %}<table><tr><th>ت</th><th>العضو</th><th>القسم</th><th>الوثائق الناقصة</th></tr>
+{% for r in rows %}<tr><td>{{ forloop.counter }}</td><td><a href="{% url 'member_detail' r.member.pk %}?tab=documents">{{ r.member }}</a></td><td>{{ r.member.department }}</td><td>{% for t in r.missing %}{{ t.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</td></tr>{% empty %}<tr><td colspan="4" class="muted">كل الملفات مكتملة.</td></tr>{% endfor %}</table>
+
+{% elif kind == "contracts" %}<table><tr><th>ت</th><th>العضو</th><th>القسم</th><th>بداية العقد</th><th>نهاية العقد</th><th>المتبقي (يوم)</th></tr>
+{% for c in rows %}<tr class="{% if c.days_left < 0 %}late{% elif c.days_left <= 30 %}soon{% endif %}"><td>{{ forloop.counter }}</td><td>{{ c.member }}</td><td>{{ c.member.department }}</td><td>{{ c.start_date|date:"Y-m-d" }}</td><td>{{ c.end_date|date:"Y-m-d" }}</td><td>{{ c.days_left }}</td></tr>{% empty %}<tr><td colspan="6" class="muted">لا توجد عقود.</td></tr>{% endfor %}</table>
+
+{% elif kind == "promotions" %}<p class="note">المواعيد تقديرية بحسب قواعد الترقية، وتُراجع من الموظف المختص وفق اللائحة.</p>
+<table><tr><th>ت</th><th>العضو</th><th>القسم</th><th>الدرجة الحالية</th><th>منذ</th><th>إلى</th><th>الموعد التقديري</th><th>البحوث المطلوبة</th></tr>
+{% for r in rows %}<tr class="{% if r.overdue %}late{% endif %}"><td>{{ forloop.counter }}</td><td>{{ r.member }}</td><td>{{ r.member.department }}</td><td>{{ r.member.current_rank }}</td><td>{{ r.member.rank_date|date:"Y-m-d" }}</td><td>{{ r.rule.to_rank }}</td><td>{{ r.date|date:"Y-m-d" }}</td><td>{{ r.rule.min_research }}</td></tr>{% empty %}<tr><td colspan="8" class="muted">لا توجد ترقيات في هذه الفترة.</td></tr>{% endfor %}</table>
+
+{% elif kind == "actions" %}<table><tr><th>ت</th><th>العضو</th><th>الإجراء</th><th>المطلوب</th><th>الموعد</th><th>المسؤول</th><th>الحالة</th></tr>
+{% for r in rows %}<tr class="{% if r.late %}late{% endif %}"><td>{{ forloop.counter }}</td><td>{{ r.action.member }}</td><td>{{ r.action.get_action_type_display }}</td><td>{{ r.action.required_step }}</td><td>{{ r.date|date:"Y-m-d"|default:"—" }}</td><td>{{ r.action.assigned_to|default:"" }}</td><td>{{ r.action.get_status_display }}{% if r.late %} (متأخر){% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="muted">لا توجد إجراءات مفتوحة.</td></tr>{% endfor %}</table>
+{% endif %}
+{% endblock %}

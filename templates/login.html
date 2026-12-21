@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login card">
+  <h1>{{ SYSTEM_NAME }}</h1>
+  <p class="muted">{{ INSTITUTE }}</p>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">اسم المستخدم أو كلمة المرور غير صحيحة</div>{% endif %}
+    <label>{{ form.username.label }}</label>{{ form.username }}
+    <label>{{ form.password.label }}</label>{{ form.password }}
+    <button class="btn primary wide">دخول</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow"><h1>المسؤول التقني</h1>
+<p>صلاحياتك: إدارة المستخدمين والإعدادات والنسخ الاحتياطي، دون الاطلاع على ملفات الأعضاء.</p>
+<p><a class="btn primary" href="{% url 'backup' %}">النسخ الاحتياطي</a> <a class="btn" href="/settings/">الإعدادات والمستخدمون</a></p>
+<p class="muted">آخر نسخة: {% if backups %}{{ backups.0.name }}{% else %}لا توجد نسخ بعد{% endif %}</p></div>
+{% endblock %}

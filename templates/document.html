@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head-row"><div><h1>{{ doc.document_type }}</h1><p class="muted">{{ doc.member }} · {{ doc.member.internal_code }} · <span class="tag {{ doc.verification_status }}">{{ doc.get_verification_status_display }}</span>{% if doc.verified_by %} بواسطة {{ doc.verified_by }} {{ doc.verified_at|date:"Y-m-d" }}{% endif %}</p></div>
+<a class="btn" href="{% url 'member_detail' doc.member.pk %}?tab=documents">رجوع</a></div>
+<div class="cols">
+<section class="card"><h2>بيانات الوثيقة</h2>
+<form method="post" class="grid-form">{% csrf_token %}{% for field in meta %}<div class="field"><label>{{ field.label }}</label>{{ field }}{% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}</div>{% endfor %}
+<div class="actions"><button class="btn primary" name="save_meta">حفظ</button></div></form>
+{% if user.is_manager %}<form method="post" class="inline">{% csrf_token %}<button class="btn" name="verify" value="verified">اعتماد كمحققة</button> <button class="btn" name="verify" value="rejected">رفض</button></form>{% endif %}
+<form method="post" class="inline" onsubmit="return confirm('تأكيد؟')">{% csrf_token %}<button class="btn" name="archive">{% if doc.is_archived %}إلغاء الأرشفة{% else %}أرشفة الوثيقة{% endif %}</button></form>
+</section>
+<section class="card"><h2>النسخ (لا تُحذف أي نسخة)</h2>
+<table><tr><th>النسخة</th><th>الملف</th><th>الحجم</th><th>السبب</th><th>بواسطة</th><th>التاريخ</th><th></th></tr>
+{% for v in versions %}<tr><td>{{ v.version_no }}{% if forloop.first %} <span class="tag">الحالية</span>{% endif %}</td><td>{{ v.original_name }}</td><td>{{ v.size_bytes|filesizeformat }}</td><td>{{ v.change_reason }}</td><td>{{ v.uploaded_by|default:"" }}</td><td>{{ v.uploaded_at|date:"Y-m-d H:i" }}</td>
+<td><a href="{% url 'document_download' v.pk %}?view=1" target="_blank">عرض</a> · <a href="{% url 'document_download' v.pk %}">تنزيل</a></td></tr>{% endfor %}</table>
+{% if user.can_edit %}<h3>رفع نسخة جديدة</h3>
+<form method="post" enctype="multipart/form-data" class="grid-form">{% csrf_token %}{% for field in ver %}<div class="field"><label>{{ field.label }}</label>{{ field }}{% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}</div>{% endfor %}
+<div class="actions"><button class="btn primary" name="add_version">رفع النسخة</button></div></form>{% endif %}
+</section></div>
+{% endblock %}

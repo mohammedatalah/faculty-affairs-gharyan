@@ -1,0 +1,100 @@
+{% extends "base.html" %}{% load ui %}
+{% block content %}
+<div class="head-row">
+  <div><h1>{{ m.full_name }} {% if m.is_archived %}<span class="tag">مؤرشف</span>{% endif %}</h1>
+  <p class="muted">{{ m.internal_code }} · {{ m.get_member_type_display }} · {{ m.department }} · {{ m.current_rank|default:"درجة غير محددة" }}{% if m.current_rank %} (الدرجة الوظيفية {{ m.current_rank.job_grade }}){% endif %}</p></div>
+  <div class="no-print">
+  {% if user.can_edit %}<a class="btn primary" href="{% url 'member_edit' m.pk %}">تعديل البيانات</a>
+  <form method="post" action="{% url 'member_archive' m.pk %}" class="inline" onsubmit="return confirm('تأكيد؟')">{% csrf_token %}<button class="btn">{% if m.is_archived %}إعادة تفعيل{% else %}أرشفة الملف{% endif %}</button></form>{% endif %}
+  <button class="btn" onclick="window.print()">طباعة</button>
+  </div>
+</div>
+{% if missing %}<div class="msg warning">الملف ينقصه {{ missing|length }} وثيقة: {% for t in missing %}{{ t.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</div>{% endif %}
+
+<nav class="tabs no-print">
+  {% for key,label in "info:البيانات,qualifications:المؤهلات,documents:الوثائق,contracts:العقود,promotions:الترقيات,research:البحوث,actions:الإجراءات,history:سجل التغييرات"|tabs %}
+  <a href="?tab={{ key }}" class="{% if tab == key %}active{% endif %}">{{ label }}</a>{% endfor %}
+</nav>
+
+{% if tab == "info" %}
+<div class="card"><dl class="facts">
+  <dt>الرمز الداخلي</dt><dd>{{ m.internal_code }}</dd>
+  <dt>الرقم الوظيفي</dt><dd>{{ m.employee_no|default:"—" }}</dd>
+  <dt>رقم الملف الورقي</dt><dd>{{ m.paper_file_no|default:"—" }}</dd>
+  <dt>التخصص</dt><dd>{{ m.specialization|default:"—" }}</dd>
+  <dt>أعلى مؤهل</dt><dd>{{ m.get_highest_qualification_display|default:"—" }}</dd>
+  <dt>تاريخ الحصول على الدرجة</dt><dd>{{ m.rank_date|date:"Y-m-d"|default:"—" }}</dd>
+  <dt>تاريخ التعيين / التعاقد</dt><dd>{% if m.appointment_year_only %}{{ m.appointment_date|date:"Y" }} (السنة فقط){% else %}{{ m.appointment_date|date:"Y-m-d"|default:"—" }}{% endif %}</dd>
+  <dt>تاريخ المباشرة</dt><dd>{{ m.start_date|date:"Y-m-d"|default:"—" }}</dd>
+  <dt>الحالة الوظيفية</dt><dd>{{ m.get_employment_status_display }}</dd>
+  {% if user.can_view_sensitive %}
+  <dt>الرقم الوطني</dt><dd>{{ m.national_id|default:"—" }}</dd>
+  <dt>الجنس</dt><dd>{{ m.get_gender_display|default:"—" }}</dd>
+  <dt>تاريخ الميلاد</dt><dd>{{ m.birth_date|date:"Y-m-d"|default:"—" }}</dd>
+  <dt>الهاتف (واتساب)</dt><dd>{{ m.phone|default:"—" }}</dd>
+  <dt>البريد</dt><dd>{{ m.email|default:"—" }}</dd>
+  <dt>العنوان</dt><dd>{{ m.address|default:"—" }}</dd>
+  {% endif %}
+  <dt>ملاحظات</dt><dd>{{ m.notes|linebreaksbr|default:"—" }}</dd>
+</dl></div>
+
+{% elif tab == "qualifications" %}
+<div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'qualification' %}">+ إضافة مؤهل</a>{% endif %}
+<table><tr><th>المؤهل</th><th>التخصص</th><th>الجهة المانحة</th><th>البلد</th><th>السنة</th><th>المعادلة</th><th></th></tr>
+{% for q in qualifications %}<tr><td>{{ q.get_degree_display }}</td><td>{{ q.field }}</td><td>{{ q.institution }}</td><td>{{ q.country }}</td><td>{{ q.award_year|default:"" }}</td><td>{{ q.equivalency_ref }}</td>
+<td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'qualification' q.pk %}">تعديل</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="muted">لا توجد مؤهلات مسجلة.</td></tr>{% endfor %}</table></div>
+
+{% elif tab == "documents" %}
+<div class="card">
+<div class="head-row"><h2>الوثائق</h2>{% if user.can_edit %}<a class="btn primary" href="{% url 'document_upload' m.pk %}">+ رفع وثيقة</a>{% endif %}</div>
+<h3>قائمة التحقق</h3>
+<ul class="checklist">{% for t in required %}<li class="{% if t in missing %}missing{% else %}done{% endif %}">{% if t in missing %}✗{% else %}✓{% endif %} {{ t.name }}
+{% if t in missing and user.can_edit %}<a class="small no-print" href="{% url 'document_upload' m.pk %}?document_type={{ t.pk }}">رفع</a>{% endif %}</li>{% endfor %}</ul>
+<h3>الوثائق المرفوعة</h3>
+<table><tr><th>النوع</th><th>الوصف</th><th>التاريخ</th><th>رقم القرار</th><th>التحقق</th><th>النسخ</th><th></th></tr>
+{% for d in documents %}<tr><td>{{ d.document_type }}</td><td>{{ d.title }}</td><td>{{ d.doc_date|date:"Y-m-d" }}</td><td>{{ d.decision_no }}</td>
+<td><span class="tag {{ d.verification_status }}">{{ d.get_verification_status_display }}</span></td><td>{{ d.versions.all|length }}</td>
+<td>{% with v=d.latest_version %}{% if v %}<a href="{% url 'document_download' v.pk %}?view=1" target="_blank">عرض</a> · {% endif %}{% endwith %}<a href="{% url 'document_edit' d.pk %}">التفاصيل</a></td></tr>
+{% empty %}<tr><td colspan="7" class="muted">لا توجد وثائق.</td></tr>{% endfor %}</table>
+{% if archived_docs %}<p class="muted">{{ archived_docs }} وثيقة مؤرشفة.</p>{% endif %}
+</div>
+
+{% elif tab == "contracts" %}
+<div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'contract' %}">+ إضافة عقد / تجديد</a>{% endif %}
+<table><tr><th>النوع</th><th>البداية</th><th>النهاية</th><th>المدة</th><th>رقم القرار</th><th>الحالة</th><th>تجديد لـ</th><th></th></tr>
+{% for c in contracts %}<tr><td>{{ c.get_contract_type_display }}</td><td>{{ c.start_date|date:"Y-m-d" }}</td><td>{{ c.end_date|date:"Y-m-d" }}</td><td>{{ c.duration_months|default:"" }}</td><td>{{ c.decision_no }}</td>
+<td>{{ c.get_status_display }}</td><td>{{ c.renews|default:"" }}</td><td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'contract' c.pk %}">تعديل</a> · <a href="{% url 'document_upload' m.pk %}?contract={{ c.pk }}">إرفاق</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="muted">لا توجد عقود.</td></tr>{% endfor %}</table></div>
+
+{% elif tab == "promotions" %}
+<div class="card">
+<p>{% if expected_promotion %}الموعد التقديري للترقية القادمة: <b>{{ expected_promotion|date:"Y-m-d" }}</b> إلى {{ promotion_rule.to_rank }} ({{ promotion_rule.min_years }} سنوات، {{ promotion_rule.min_research|default:"؟" }} بحوث). <span class="note">تقديري ويحتاج تحققاً.</span>
+{% elif promotion_rule %}لحساب الموعد أدخل تاريخ الحصول على الدرجة الحالية.{% else %}لا توجد قاعدة ترقية لهذه الدرجة والمؤهل.{% endif %}
+البحوث المحكّمة غير المستخدمة: <b>{{ research_count }}</b></p>
+{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'promotion' %}">+ فتح ملف ترقية</a>{% endif %}
+<table><tr><th>من</th><th>إلى</th><th>المرحلة</th><th>تاريخ التقديم</th><th>القرار</th><th>النفاذ</th><th></th></tr>
+{% for p in promotions %}<tr><td>{{ p.from_rank }}</td><td>{{ p.to_rank }}</td><td>{{ p.get_stage_display }}</td><td>{{ p.submitted_date|date:"Y-m-d" }}</td><td>{{ p.decision_no }}</td><td>{{ p.effective_date|date:"Y-m-d" }}</td>
+<td><a href="{% url 'promotion_detail' p.pk %}">الملف</a>{% if user.can_edit %} · <a href="{% url 'child_edit' m.pk 'promotion' p.pk %}">تعديل</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="muted">لا توجد ملفات ترقية.</td></tr>{% endfor %}</table></div>
+
+{% elif tab == "research" %}
+<div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'research' %}">+ إضافة بحث</a>{% endif %}
+<table><tr><th>العنوان</th><th>المجلة</th><th>التاريخ</th><th>محكّم</th><th>استُخدم في</th><th></th></tr>
+{% for r in research %}<tr><td>{{ r.title }}</td><td>{{ r.journal }}</td><td>{{ r.published_date|date:"Y-m-d" }}</td><td>{{ r.is_peer_reviewed|yesno:"نعم,لا" }}</td><td>{{ r.used_in_promotion|default:"—" }}</td>
+<td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'research' r.pk %}">تعديل</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">لا توجد بحوث.</td></tr>{% endfor %}</table></div>
+
+{% elif tab == "actions" %}
+<div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'action' %}">+ إضافة إجراء</a>{% endif %}
+<table><tr><th>النوع</th><th>الفترة</th><th>الاستحقاق</th><th>التنفيذ</th><th>المطلوب</th><th>المسؤول</th><th>الحالة</th><th></th></tr>
+{% for a in actions %}<tr><td>{{ a.get_action_type_display }}</td><td>{{ a.start_date|date:"Y-m-d" }} {% if a.end_date %}— {{ a.end_date|date:"Y-m-d" }}{% endif %}</td><td>{{ a.due_date|date:"Y-m-d" }}</td><td>{{ a.executed_date|date:"Y-m-d" }}</td><td>{{ a.required_step }}</td><td>{{ a.assigned_to|default:"" }}</td><td>{{ a.get_status_display }}</td>
+<td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'action' a.pk %}">تعديل</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="muted">لا توجد إجراءات.</td></tr>{% endfor %}</table></div>
+
+{% elif tab == "history" %}
+<div class="card"><table><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>السجل</th><th>التغييرات</th></tr>
+{% for h in history %}<tr><td>{{ h.at|date:"Y-m-d H:i" }}</td><td>{{ h.username }}</td><td>{{ h.get_operation_display }}</td><td>{{ h.record_label }}</td><td class="changes">{{ h.changes|changes }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted">لا توجد تغييرات.</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

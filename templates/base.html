@@ -1,0 +1,34 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ SYSTEM_NAME }}{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'app.css' %}">
+</head>
+<body>
+{% if user.is_authenticated %}
+<header class="top no-print">
+  <div class="brand"><strong>{{ SYSTEM_NAME }}</strong><span>{{ INSTITUTE }}</span></div>
+  <nav>
+    <a href="{% url 'dashboard' %}">الرئيسية</a>
+    {% if user.role != 'tech' or user.is_superuser %}
+    <a href="{% url 'member_list' %}">الأعضاء</a>
+    <a href="{% url 'reports' %}">التقارير</a>
+    {% endif %}
+    {% if user.is_manager or user.role == 'tech' %}
+    <a href="{% url 'backup' %}">النسخ الاحتياطي</a>
+    <a href="/settings/">الإعدادات</a>
+    {% endif %}
+  </nav>
+  <div class="who">{{ user.get_full_name|default:user.username }} · {{ user.get_role_display }}
+    <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="link">خروج</button></form>
+  </div>
+</header>
+{% endif %}
+<main>
+  {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

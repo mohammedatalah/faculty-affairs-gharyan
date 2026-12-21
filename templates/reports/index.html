@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<h1>التقارير</h1>
+<div class="report-grid">{% for key, label in reports %}{% if key != 'changes' or user.is_manager %}<a class="card link-card" href="{% url 'report' key %}">{{ label }}</a>{% endif %}{% endfor %}</div>
+{% endblock %}

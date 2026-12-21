@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head-row">
+  <h1>الأعضاء والمعيدون <small class="muted">({{ count }})</small></h1>
+  <div class="no-print">
+    {% if user.can_edit %}<a class="btn primary" href="{% url 'member_create' %}">+ إضافة عضو</a>
+    <a class="btn" href="{% url 'import_members' %}">استيراد من Excel</a>{% endif %}
+    <a class="btn" href="?{{ request.GET.urlencode }}&export=csv">تصدير Excel (CSV)</a>
+    <button class="btn" onclick="window.print()">طباعة</button>
+  </div>
+</div>
+<form class="filters no-print" method="get">
+  <input class="input" name="q" value="{{ request.GET.q }}" placeholder="بحث بالاسم أو الرمز أو التخصص">
+  <select class="input" name="department"><option value="">كل الأقسام</option>{% for d in departments %}<option value="{{ d.pk }}" {% if request.GET.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+  <select class="input" name="rank"><option value="">كل الدرجات</option>{% for r in ranks %}<option value="{{ r.pk }}" {% if request.GET.rank == r.pk|stringformat:"s" %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  <select class="input" name="qualification"><option value="">كل المؤهلات</option>{% for k,v in quals %}<option value="{{ k }}" {% if request.GET.qualification == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select class="input" name="type"><option value="">الكل</option>{% for k,v in types %}<option value="{{ k }}" {% if request.GET.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select class="input" name="status"><option value="">كل الحالات</option>{% for k,v in statuses %}<option value="{{ k }}" {% if request.GET.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <label class="inline-check"><input type="checkbox" name="archived" value="1" {% if request.GET.archived %}checked{% endif %}> المؤرشفون</label>
+  <button class="btn">تصفية</button>
+</form>
+<table class="list">
+<tr><th>الرمز</th><th>الاسم</th><th>الصفة</th><th>القسم</th><th>المؤهل</th><th>الدرجة العلمية</th><th>الحالة</th></tr>
+{% for x in members %}
+<tr class="{% if x.is_archived %}archived{% endif %}"><td>{{ x.internal_code }}</td>
+<td><a href="{% url 'member_detail' x.pk %}">{{ x.full_name }}</a></td>
+<td>{{ x.get_member_type_display }}</td><td>{{ x.department }}</td><td>{{ x.get_highest_qualification_display }}</td>
+<td>{{ x.current_rank|default:"—" }}</td><td>{{ x.get_employment_status_display }}</td></tr>
+{% empty %}<tr><td colspan="7" class="muted">لا توجد نتائج.</td></tr>{% endfor %}
+</table>
+{% endblock %}

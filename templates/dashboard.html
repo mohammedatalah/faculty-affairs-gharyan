@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>لوحة المتابعة</h1>
+<div class="stats">
+  <a class="stat" href="{% url 'member_list' %}"><b>{{ total }}</b><span>إجمالي الملفات</span></a>
+  <a class="stat" href="{% url 'member_list' %}?type=faculty"><b>{{ faculty }}</b><span>أعضاء هيئة تدريس</span></a>
+  <a class="stat" href="{% url 'member_list' %}?type=assistant"><b>{{ assistants }}</b><span>معيدون</span></a>
+  <a class="stat ok" href="{% url 'report' 'missing_docs' %}"><b>{{ complete_count }}</b><span>ملفات مكتملة</span></a>
+  <a class="stat warn" href="{% url 'report' 'missing_docs' %}"><b>{{ incomplete_count }}</b><span>ملفات ناقصة</span></a>
+</div>
+
+<div class="cols">
+<section class="card">
+  <h2>عقود قريبة من الانتهاء <a class="small" href="{% url 'report' 'contracts' %}">الكل</a></h2>
+  {% if contracts %}<table><tr><th>العضو</th><th>القسم</th><th>تنتهي في</th><th>المتبقي</th></tr>
+  {% for c in contracts %}<tr class="{% if c.days_left < 0 %}late{% elif c.days_left <= 30 %}soon{% endif %}">
+    <td><a href="{% url 'member_detail' c.member.pk %}?tab=contracts">{{ c.member }}</a></td><td>{{ c.member.department }}</td>
+    <td>{{ c.end_date|date:"Y-m-d" }}</td><td>{% if c.days_left < 0 %}منتهٍ منذ {{ c.days_left|stringformat:"d"|slice:"1:" }} يوم{% else %}{{ c.days_left }} يوم{% endif %}</td></tr>{% endfor %}
+  </table>{% else %}<p class="muted">لا توجد عقود تنتهي قريباً.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>ترقيات متوقع مراجعتها <a class="small" href="{% url 'report' 'promotions' %}">الكل</a></h2>
+  <p class="note">المواعيد تقديرية وتحتاج تحققاً وفق اللائحة.</p>
+  {% if promotions %}<table><tr><th>العضو</th><th>الدرجة الحالية</th><th>الموعد التقديري</th><th></th></tr>
+  {% for r in promotions %}<tr class="{% if r.overdue %}late{% endif %}">
+    <td><a href="{% url 'member_detail' r.member.pk %}?tab=promotions">{{ r.member }}</a></td>
+    <td>{{ r.member.current_rank }}</td><td>{{ r.date|date:"Y-m-d" }}</td>
+    <td>{% if r.in_progress %}<span class="tag">ملف مفتوح</span>{% elif r.overdue %}<span class="tag warn">مستحقة</span>{% endif %}</td></tr>{% endfor %}
+  </table>{% else %}<p class="muted">لا توجد ترقيات قريبة. (تحتاج تاريخ الحصول على الدرجة والمؤهل في ملف العضو)</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>إجراءات مفتوحة <a class="small" href="{% url 'report' 'actions' %}">الكل</a></h2>
+  {% if actions %}<table><tr><th>العضو</th><th>الإجراء</th><th>الموعد</th><th>المسؤول</th></tr>
+  {% for r in actions %}<tr class="{% if r.late %}late{% endif %}">
+    <td><a href="{% url 'member_detail' r.action.member.pk %}?tab=actions">{{ r.action.member }}</a></td>
+    <td>{{ r.action.get_action_type_display }}{% if r.action.required_step %}: {{ r.action.required_step }}{% endif %}</td>
+    <td>{{ r.date|date:"Y-m-d"|default:"—" }}</td><td>{{ r.action.assigned_to|default:"—" }}</td></tr>{% endfor %}
+  </table>{% else %}<p class="muted">لا توجد إجراءات مفتوحة.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>التوزيع</h2>
+  <div class="cols2">
+  <table><tr><th>القسم</th><th>العدد</th></tr>{% for r in by_department %}<tr><td>{{ r.department__name }}</td><td>{{ r.n }}</td></tr>{% endfor %}</table>
+  <table><tr><th>الدرجة</th><th>العدد</th></tr>{% for r in by_rank %}<tr><td>{{ r.current_rank__name|default:"غير محددة" }}</td><td>{{ r.n }}</td></tr>{% endfor %}</table>
+  </div>
+</section>
+</div>
+{% endblock %}

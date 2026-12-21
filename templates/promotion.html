@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head-row"><div><h1>ملف ترقية: {{ p.member }}</h1>
+<p class="muted">{{ p.from_rank }} ← {{ p.to_rank }} · المرحلة: {{ p.get_stage_display }}</p></div>
+<div class="no-print"><a class="btn" href="{% url 'member_detail' p.member.pk %}?tab=promotions">رجوع للملف</a> <button class="btn" onclick="window.print()">طباعة</button></div></div>
+<div class="cols">
+<section class="card"><h2>الشروط</h2>
+{% if rule %}<p>المدة الدنيا: <b>{{ rule.min_years|default:"غير محددة" }}</b> سنوات · البحوث المطلوبة: <b>{{ rule.min_research|default:"غير محدد" }}</b></p>{% else %}<p class="muted">لا توجد قاعدة لهذه الدرجة والمؤهل.</p>{% endif %}
+<p>البحوث المرتبطة بهذا الملف: <b>{{ research|length }}</b> · بحوث محكّمة متاحة غير مستخدمة: <b>{{ available_research|length }}</b></p>
+<ul>{% for r in research %}<li>{{ r.title }} ({{ r.published_date|date:"Y" }})</li>{% endfor %}</ul>
+<p class="note">يُربط البحث بهذا الملف من تبويب البحوث في ملف العضو.</p></section>
+<section class="card"><h2>مستندات الترقية</h2>
+<ul class="checklist">{% for t in missing %}<li class="missing">✗ {{ t.name }} {% if user.can_edit %}<a class="small no-print" href="{% url 'document_upload' p.member.pk %}?document_type={{ t.pk }}&promotion={{ p.pk }}&next={{ request.path|urlencode }}">رفع</a>{% endif %}</li>{% endfor %}
+{% for d in docs %}<li class="done">✓ {{ d.document_type }} <a class="small" href="{% url 'document_edit' d.pk %}">التفاصيل</a></li>{% endfor %}</ul>
+{% if not missing %}<p class="msg success">كل المستندات المطلوبة مرفقة.</p>{% endif %}</section>
+</div>
+{% endblock %}

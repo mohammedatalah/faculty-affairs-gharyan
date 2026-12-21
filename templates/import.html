@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow"><h1>استيراد الأعضاء من Excel</h1>
+<p>الأعمدة المقبولة (الصف الأول عناوين): {% for c in columns %}<code>{{ c }}</code> {% endfor %}</p>
+<p><a href="{% url 'import_template' %}">تنزيل نموذج فارغ</a>. التواريخ بالسنة فقط مقبولة. الأسماء المكررة في القسم نفسه تُتجاهل.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.file }} <button class="btn primary">استيراد</button></form>
+{% if result %}<div class="msg success">أُضيف {{ result.created }} عضواً، وتُجوهل {{ result.skipped }} مكرراً.</div>
+{% for e in result.errors %}<div class="msg error">{{ e }}</div>{% endfor %}{% endif %}
+</div>
+{% endblock %}
