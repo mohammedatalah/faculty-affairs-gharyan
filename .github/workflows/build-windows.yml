@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-          $v = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.1.0-dev" }
+          $v = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.1.$env:GITHUB_RUN_NUMBER" }
           $env:APP_VERSION = $v
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss
       - uses: actions/upload-artifact@v4
@@ -55,7 +55,11 @@ jobs:
           name: FacultyAffairs-Setup
           path: dist/FacultyAffairs-Setup-*.exe
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v0.1.{0}', github.run_number) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('الإصدار 0.1.{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          body: "برنامج تثبيت المنظومة لويندوز 10 و11. نزّل ملف FacultyAffairs-Setup ثم شغّله."
           files: dist/FacultyAffairs-Setup-*.exe
