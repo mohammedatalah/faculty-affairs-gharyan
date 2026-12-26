@@ -19,17 +19,26 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 PrivilegesRequired=admin
 DisableProgramGroupPage=yes
+SetupIconFile=app.ico
+UninstallDisplayIcon={app}\app.ico
+UninstallDisplayName=منظومة مكتب شؤون أعضاء هيئة التدريس
 
 [Dirs]
 ; Shared data folder (database, archive, backups), writable by every Windows user of the PC.
 Name: "{commonappdata}\FacultyAffairs\data"; Permissions: users-modify
 
 [Files]
+Source: "app.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\FacultyAffairs\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Shortcuts with the old system name
+Type: files; Name: "{commondesktop}\منظومة شؤون أعضاء هيئة التدريس.lnk"
+Type: files; Name: "{group}\منظومة شؤون أعضاء هيئة التدريس.lnk"
+
 [Icons]
-Name: "{commondesktop}\منظومة شؤون أعضاء هيئة التدريس"; Filename: "{app}\FacultyAffairs.exe"
-Name: "{group}\منظومة شؤون أعضاء هيئة التدريس"; Filename: "{app}\FacultyAffairs.exe"
+Name: "{commondesktop}\منظومة مكتب شؤون أعضاء هيئة التدريس"; IconFilename: "{app}\app.ico"; Filename: "{app}\FacultyAffairs.exe"
+Name: "{group}\منظومة مكتب شؤون أعضاء هيئة التدريس"; IconFilename: "{app}\app.ico"; Filename: "{app}\FacultyAffairs.exe"
 Name: "{group}\مجلد البيانات والنسخ الاحتياطية"; Filename: "{commonappdata}\FacultyAffairs\data"
 
 [Run]

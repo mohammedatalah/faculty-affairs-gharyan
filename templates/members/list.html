@@ -19,7 +19,7 @@
   <label class="inline-check"><input type="checkbox" name="archived" value="1" {% if request.GET.archived %}checked{% endif %}> المؤرشفون</label>
   <button class="btn">تصفية</button>
 </form>
-<table class="list">
+<div class="list-wrap"><table class="list">
 <tr><th>الرمز</th><th>الاسم</th><th>الصفة</th><th>القسم</th><th>المؤهل</th><th>الدرجة العلمية</th><th>الحالة</th></tr>
 {% for x in members %}
 <tr class="{% if x.is_archived %}archived{% endif %}"><td>{{ x.internal_code }}</td>
@@ -27,5 +27,5 @@
 <td>{{ x.get_member_type_display }}</td><td>{{ x.department }}</td><td>{{ x.get_highest_qualification_display }}</td>
 <td>{{ x.current_rank|default:"—" }}</td><td>{{ x.get_employment_status_display }}</td></tr>
 {% empty %}<tr><td colspan="7" class="muted">لا توجد نتائج.</td></tr>{% endfor %}
-</table>
+</table></div>
 {% endblock %}

@@ -1,6 +1,7 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block content %}
-<div class="login card">
+<div class="login">
+  <div class="login-logos"><img src="{% static 'img/institute.png' %}" alt="شعار المعهد"><img src="{% static 'img/ministry.png' %}" alt="شعار الوزارة"></div>
   <h1>{{ SYSTEM_NAME }}</h1>
   <p class="muted">{{ INSTITUTE }}</p>
   <form method="post">{% csrf_token %}
@@ -9,5 +10,6 @@
     <label>{{ form.password.label }}</label>{{ form.password }}
     <button class="btn primary wide">دخول</button>
   </form>
+  <p class="login-note">تعمل المنظومة على هذا الجهاز دون اتصال بالإنترنت</p>
 </div>
 {% endblock %}

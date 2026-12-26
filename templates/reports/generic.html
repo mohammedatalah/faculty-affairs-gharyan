@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load ui %}
 {% block content %}
-<div class="print-head">{{ INSTITUTE }} — مكتب شؤون أعضاء هيئة التدريس</div>
+
 <div class="head-row"><h1>{{ title }}</h1><div class="no-print"><a class="btn" href="{% url 'reports' %}">كل التقارير</a> <button class="btn primary" onclick="window.print()">طباعة</button></div></div>
 <form class="filters no-print" method="get">
 <select class="input" name="department"><option value="">كل الأقسام</option>{% for d in departments %}<option value="{{ d.pk }}" {% if request.GET.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>

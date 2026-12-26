@@ -15,5 +15,5 @@ hidden = (collect_submodules("core") + collect_submodules("config") + collect_su
 
 a = Analysis([os.path.join(ROOT, "run.py")], pathex=[ROOT], datas=datas, hiddenimports=hidden, excludes=["tkinter"])
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FacultyAffairs", console=True)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FacultyAffairs", console=True, icon=os.path.join(SPECPATH, "app.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, name="FacultyAffairs")

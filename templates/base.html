@@ -4,31 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ SYSTEM_NAME }}{% endblock %}</title>
+<link rel="icon" href="{% static 'img/institute.png' %}">
 <link rel="stylesheet" href="{% static 'app.css' %}">
 </head>
-<body>
+<body class="{% if user.is_authenticated %}app{% else %}guest{% endif %}">
 {% if user.is_authenticated %}
-<header class="top no-print">
-  <div class="brand"><strong>{{ SYSTEM_NAME }}</strong><span>{{ INSTITUTE }}</span></div>
-  <nav>
-    <a href="{% url 'dashboard' %}">الرئيسية</a>
+{% with p=request.path %}
+<aside class="side no-print">
+  <a class="side-brand" href="{% url 'dashboard' %}">
+    <img src="{% static 'img/institute.png' %}" alt="شعار المعهد">
+    <span>{{ SYSTEM_NAME }}</span>
+  </a>
+  <nav class="side-nav">
+    <a href="{% url 'dashboard' %}" class="{% if p == '/' %}active{% endif %}">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>لوحة المتابعة</a>
     {% if user.role != 'tech' or user.is_superuser %}
-    <a href="{% url 'member_list' %}">الأعضاء</a>
-    <a href="{% url 'reports' %}">التقارير</a>
+    <a href="{% url 'member_list' %}" class="{% if p|slice:':9' == '/members/' or p|slice:':11' == '/documents/' or p|slice:':12' == '/promotions/' %}active{% endif %}">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6-.3 4.9 1.2 5.5 4.4"/></svg>الأعضاء والمعيدون</a>
+    <a href="{% url 'reports' %}" class="{% if p|slice:':9' == '/reports/' %}active{% endif %}">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</a>
     {% endif %}
     {% if user.is_manager or user.role == 'tech' %}
-    <a href="{% url 'backup' %}">النسخ الاحتياطي</a>
-    <a href="/settings/">الإعدادات</a>
+    <a href="{% url 'backup' %}" class="{% if p|slice:':8' == '/backup/' %}active{% endif %}">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>النسخ الاحتياطي</a>
+    <a href="/settings/">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
     {% endif %}
   </nav>
-  <div class="who">{{ user.get_full_name|default:user.username }} · {{ user.get_role_display }}
-    <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="link">خروج</button></form>
+  <div class="side-foot">{{ INSTITUTE }}</div>
+</aside>
+{% endwith %}
+<div class="shell">
+  <header class="topbar no-print">
+    <div class="who">
+      <span class="avatar">{{ user.get_full_name|default:user.username|slice:":1" }}</span>
+      <div><b>{{ user.get_full_name|default:user.username }}</b><small>{{ user.get_role_display }}</small></div>
+      <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="btn ghost sm">تسجيل الخروج</button></form>
+    </div>
+    <img class="ministry" src="{% static 'img/ministry.png' %}" alt="شعار الوزارة" title="وزارة التعليم التقني والفني">
+  </header>
+  <div class="print-head">
+    <img src="{% static 'img/institute.png' %}" alt=""><div><b>{{ INSTITUTE }}</b><span>مكتب شؤون أعضاء هيئة التدريس</span></div><img src="{% static 'img/ministry.png' %}" alt="">
   </div>
-</header>
 {% endif %}
-<main>
-  {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
-  {% block content %}{% endblock %}
-</main>
+  <main>
+    {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+{% if user.is_authenticated %}</div>{% endif %}
 </body>
 </html>

@@ -49,7 +49,7 @@ def main():
     from config.wsgi import application
 
     print("=" * 60)
-    print("  منظومة شؤون أعضاء هيئة التدريس والمعيدين")
+    print("  منظومة مكتب شؤون أعضاء هيئة التدريس")
     print(f"  تعمل الآن على: {URL}")
     print(f"  مجلد البيانات: {settings.DATA_DIR}")
     print("  لا تغلق هذه النافذة أثناء استخدام المنظومة.")
