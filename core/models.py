@@ -182,7 +182,7 @@ class Member(models.Model):
         ("loan", "معار"),
         ("delegated", "منتدب"),
         ("leave", "في إجازة"),
-        ("ended", "منتهية خدمته"),
+        ("ended", "متقاعد"),
     ]
     GENDER_CHOICES = [("m", "ذكر"), ("f", "أنثى")]
 
