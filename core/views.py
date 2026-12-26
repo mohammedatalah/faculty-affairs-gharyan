@@ -283,7 +283,7 @@ def child_edit(request, member_pk, kind, pk=None):
         rule = mem.promotion_rule()
         initial = {"from_rank": mem.current_rank, "to_rank": rule.to_rank if rule else None,
                    "expected_review_date": mem.expected_promotion_date()}
-    form = _child_form(form_cls, mem, request.POST or None, instance=obj, initial=initial)
+    form = _child_form(form_cls, mem, request.POST or None, request.FILES or None, instance=obj, initial=initial)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             old_stage = model.objects.filter(pk=obj.pk).values_list("stage", flat=True).first() \
@@ -294,13 +294,36 @@ def child_edit(request, member_pk, kind, pk=None):
                 obj.apply_to_member()
                 messages.info(request, f"تم تحديث درجة العضو إلى {obj.to_rank} "
                                        f"من تاريخ {obj.effective_date or obj.decision_date}")
+            if kind == "contract" and form.cleaned_data.get("file"):
+                _attach_contract_file(obj, form.cleaned_data["file"], request.user)
             if kind == "contract" and obj.renews and obj.renews.status == "active":
                 obj.renews.status = "renewed"
                 obj.renews.save()
         messages.success(request, "تم الحفظ")
         return redirect(f"/members/{mem.pk}/?tab={tab}")
     title = f"{'تعديل' if pk else 'إضافة'} {label} — {mem}"
-    return render(request, "form.html", {"form": form, "title": title, "member": mem, "tab": tab})
+    return render(request, "form.html", {"form": form, "title": title, "member": mem, "tab": tab,
+                                         "multipart": kind == "contract"})
+
+
+CONTRACT_DOC_TYPE = "إذن بالتعاقد وقرار تغيير الصفة والتسوية العلمية"
+
+
+def _attach_contract_file(contract, upload, user):
+    dtype = (m.DocumentType.objects.filter(name=CONTRACT_DOC_TYPE).first()
+             or m.DocumentType.objects.filter(is_active=True, name__contains="تعاقد").first()
+             or m.DocumentType.objects.filter(is_active=True, scope="member").first())
+    doc = contract.documents.filter(document_type=dtype).first()
+    if doc:
+        _add_version(doc, upload, user, "ملف عقد جديد")
+        doc.verification_status = "pending"
+        doc.save()
+        return doc
+    doc = m.Document.objects.create(member=contract.member, document_type=dtype, contract=contract,
+                                    title=f"{contract.get_contract_type_display()} {contract.start_date or ''}".strip(),
+                                    doc_date=contract.decision_date, decision_no=contract.decision_no)
+    _add_version(doc, upload, user, "النسخة الأولى")
+    return doc
 
 
 @edit_required
@@ -347,6 +370,11 @@ def document_upload(request, member_pk):
         with transaction.atomic():
             doc = form.save(commit=False)
             doc.member = mem
+            # Links passed from the promotion or action pages (no longer form fields).
+            for key, model in (("promotion", m.Promotion), ("action", m.Action)):
+                pk = request.GET.get(key)
+                if pk and pk.isdigit():
+                    setattr(doc, key, model.objects.filter(pk=pk, member=mem).first())
             doc.save()
             _add_version(doc, form.cleaned_data["file"], request.user, "النسخة الأولى")
         messages.success(request, "تم رفع الوثيقة")

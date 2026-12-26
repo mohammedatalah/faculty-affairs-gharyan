@@ -281,3 +281,26 @@ class NoTeachingAssistantsTests(TestCase):
         self.assertNotContains(self.client.get("/members/"), "المعيدون")
         old.refresh_from_db()
         self.assertEqual(old.member_type, "assistant")
+
+
+class ContractFileTests(TestCase):
+    def test_contract_form_accepts_file_and_document_form_hides_empty_contract(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        u = m.User.objects.create_user("mgr2", password="x12345678", role="manager")
+        self.client.force_login(u)
+        mem = m.Member.objects.create(full_name="عضو", department=m.Department.objects.first())
+        r = self.client.get(f"/members/{mem.pk}/documents/new/")
+        self.assertNotContains(r, 'name="contract"')
+        self.assertContains(r, "تاريخ الاستحقاق")
+        self.assertContains(r, "الجهة المانحة")
+        self.assertNotContains(r, 'name="promotion"')
+        self.assertNotContains(r, 'name="action"')
+        f = SimpleUploadedFile("c.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        r = self.client.post(f"/members/{mem.pk}/contract/new/", {
+            "contract_type": m.Contract._meta.get_field("contract_type").choices[0][0],
+            "start_date": "2025-01-01", "end_date": "2025-12-31",
+            "status": "active", "file": f})
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
+        c = m.Contract.objects.get(member=mem)
+        self.assertEqual(c.documents.count(), 1)
+        self.assertEqual(c.documents.first().versions.count(), 1)

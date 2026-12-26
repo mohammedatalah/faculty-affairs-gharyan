@@ -327,9 +327,10 @@ class Document(models.Model):
     member = models.ForeignKey(Member, models.CASCADE, related_name="documents", verbose_name="العضو")
     document_type = models.ForeignKey(DocumentType, models.PROTECT, verbose_name="نوع الوثيقة")
     title = models.CharField("العنوان / الوصف", max_length=200, blank=True)
-    doc_date = models.DateField("تاريخ الوثيقة", null=True, blank=True)
+    doc_date = models.DateField("تاريخ القرار", null=True, blank=True)
+    due_date = models.DateField("تاريخ الاستحقاق", null=True, blank=True)
     decision_no = models.CharField("رقم القرار", max_length=60, blank=True)
-    issuer = models.CharField("الجهة المصدرة", max_length=160, blank=True)
+    issuer = models.CharField("الجهة المانحة", max_length=160, blank=True)
     verification_status = models.CharField("حالة التحقق", max_length=20,
                                            choices=VERIFY_CHOICES, default="pending")
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True,

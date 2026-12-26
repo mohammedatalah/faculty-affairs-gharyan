@@ -25,6 +25,12 @@ class StyledMixin:
                 w.attrs["class"] = "input"
             if isinstance(w, forms.Textarea):
                 w.attrs["rows"] = 3
+            # Django's default empty choice is English ("Select an option").
+            if isinstance(field, forms.ModelChoiceField) and field.empty_label is not None \
+                    and not str(field.empty_label).strip("- ").startswith(("لا", "لم", "اختر")):
+                field.empty_label = "— اختر —"
+            elif isinstance(field, forms.TypedChoiceField) and field.choices and field.choices[0][0] == "":
+                field.choices = [("", "— اختر —")] + list(field.choices)[1:]
 
 
 class LoginForm(AuthenticationForm):
@@ -79,11 +85,40 @@ class QualificationForm(StyledMixin, forms.ModelForm):
         fields = ["degree", "field", "institution", "country", "award_year", "equivalency_ref"]
 
 
+ALLOWED_EXT = {"pdf", "jpg", "jpeg", "png", "tif", "tiff", "doc", "docx", "xls", "xlsx"}
+
+
+def validate_upload(f):
+    ext = f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
+    if ext not in ALLOWED_EXT:
+        raise forms.ValidationError("نوع الملف غير مسموح. المسموح: PDF، Word، Excel، الصور")
+    if f.size > 50 * 1024 * 1024:
+        raise forms.ValidationError("حجم الملف أكبر من 50 ميجابايت")
+
+
+DOC_FIELDS = ["document_type", "title", "doc_date", "due_date", "decision_no", "issuer", "contract"]
+
+
+def _contract_field(form, member):
+    """The contract link is offered only when the member already has contracts.
+    A contract's own file is attached from the contract form."""
+    qs = m.Contract.objects.filter(member=member) if member else m.Contract.objects.none()
+    if qs.exists():
+        form.fields["contract"].queryset = qs
+        form.fields["contract"].empty_label = "لا ترتبط بعقد"
+        form.fields["contract"].label = "ترتبط بعقد (اختياري)"
+    else:
+        del form.fields["contract"]
+
+
 class ContractForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = m.Contract
         fields = ["contract_type", "start_date", "end_date", "duration_months", "decision_no",
                   "decision_date", "status", "renews", "notes"]
+
+    file = forms.FileField(label="ملف العقد (اختياري)", required=False, validators=[validate_upload],
+                           help_text="يُحفظ في وثائق العضو ويُربط بهذا العقد")
 
     def __init__(self, *args, member=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -91,7 +126,11 @@ class ContractForm(StyledMixin, forms.ModelForm):
         qs = m.Contract.objects.filter(member=member) if member else m.Contract.objects.none()
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
-        self.fields["renews"].queryset = qs
+        if qs.exists():
+            self.fields["renews"].queryset = qs
+            self.fields["renews"].empty_label = "ليس تجديداً لعقد سابق"
+        else:
+            del self.fields["renews"]  # first contract: nothing to renew
 
     def clean(self):
         data = super().clean()
@@ -144,30 +183,17 @@ class ActionForm(StyledMixin, forms.ModelForm):
                   "closed_date", "notes"]
 
 
-ALLOWED_EXT = {"pdf", "jpg", "jpeg", "png", "tif", "tiff", "doc", "docx", "xls", "xlsx"}
-
-
-def validate_upload(f):
-    ext = f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
-    if ext not in ALLOWED_EXT:
-        raise forms.ValidationError("نوع الملف غير مسموح. المسموح: PDF، Word، Excel، الصور")
-    if f.size > 50 * 1024 * 1024:
-        raise forms.ValidationError("حجم الملف أكبر من 50 ميجابايت")
-
 
 class DocumentForm(StyledMixin, forms.ModelForm):
     file = forms.FileField(label="الملف", validators=[validate_upload])
 
     class Meta:
         model = m.Document
-        fields = ["document_type", "title", "doc_date", "decision_no", "issuer", "promotion",
-                  "contract", "action"]
+        fields = DOC_FIELDS
 
     def __init__(self, *args, member=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["promotion"].queryset = m.Promotion.objects.filter(member=member)
-        self.fields["contract"].queryset = m.Contract.objects.filter(member=member)
-        self.fields["action"].queryset = m.Action.objects.filter(member=member)
+        _contract_field(self, member)
         self.fields["document_type"].queryset = m.DocumentType.objects.filter(is_active=True)
         self.fields["document_type"].label_from_instance = (
             lambda t: f"{t.get_scope_display()} — {t.category} — {t.name}")
@@ -176,15 +202,11 @@ class DocumentForm(StyledMixin, forms.ModelForm):
 class DocumentMetaForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = m.Document
-        fields = ["document_type", "title", "doc_date", "decision_no", "issuer", "promotion",
-                  "contract", "action"]
+        fields = DOC_FIELDS
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        member = self.instance.member
-        self.fields["promotion"].queryset = m.Promotion.objects.filter(member=member)
-        self.fields["contract"].queryset = m.Contract.objects.filter(member=member)
-        self.fields["action"].queryset = m.Action.objects.filter(member=member)
+        _contract_field(self, self.instance.member)
 
 
 class VersionForm(StyledMixin, forms.Form):

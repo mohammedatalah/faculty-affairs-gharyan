@@ -52,20 +52,20 @@
 <ul class="checklist">{% for t in required %}<li class="{% if t in missing %}missing{% else %}done{% endif %}">{% if t in missing %}✗{% else %}✓{% endif %} {{ t.name }}
 {% if t in missing and user.can_edit %}<a class="small no-print" href="{% url 'document_upload' m.pk %}?document_type={{ t.pk }}">رفع</a>{% endif %}</li>{% endfor %}</ul>
 <h3>الوثائق المرفوعة</h3>
-<table><tr><th>النوع</th><th>الوصف</th><th>التاريخ</th><th>رقم القرار</th><th>التحقق</th><th>النسخ</th><th></th></tr>
-{% for d in documents %}<tr><td>{{ d.document_type }}</td><td>{{ d.title }}</td><td>{{ d.doc_date|date:"Y-m-d" }}</td><td>{{ d.decision_no }}</td>
+<table><tr><th>النوع</th><th>الوصف</th><th>تاريخ القرار</th><th>تاريخ الاستحقاق</th><th>رقم القرار</th><th>التحقق</th><th>النسخ</th><th></th></tr>
+{% for d in documents %}<tr><td>{{ d.document_type }}</td><td>{{ d.title }}</td><td>{{ d.doc_date|date:"Y-m-d" }}</td><td>{{ d.due_date|date:"Y-m-d" }}</td><td>{{ d.decision_no }}</td>
 <td><span class="tag {{ d.verification_status }}">{{ d.get_verification_status_display }}</span></td><td>{{ d.versions.all|length }}</td>
 <td>{% with v=d.latest_version %}{% if v %}<a href="{% url 'document_download' v.pk %}?view=1" target="_blank">عرض</a> · {% endif %}{% endwith %}<a href="{% url 'document_edit' d.pk %}">التفاصيل</a></td></tr>
-{% empty %}<tr><td colspan="7" class="muted">لا توجد وثائق.</td></tr>{% endfor %}</table>
+{% empty %}<tr><td colspan="8" class="muted">لا توجد وثائق.</td></tr>{% endfor %}</table>
 {% if archived_docs %}<p class="muted">{{ archived_docs }} وثيقة مؤرشفة.</p>{% endif %}
 </div>
 
 {% elif tab == "contracts" %}
 <div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'contract' %}">+ إضافة عقد / تجديد</a>{% endif %}
-<table><tr><th>النوع</th><th>البداية</th><th>النهاية</th><th>المدة</th><th>رقم القرار</th><th>الحالة</th><th>تجديد لـ</th><th></th></tr>
+<table><tr><th>النوع</th><th>البداية</th><th>النهاية</th><th>المدة</th><th>رقم القرار</th><th>الحالة</th><th>تجديد لـ</th><th>الملف</th><th></th></tr>
 {% for c in contracts %}<tr><td>{{ c.get_contract_type_display }}</td><td>{{ c.start_date|date:"Y-m-d" }}</td><td>{{ c.end_date|date:"Y-m-d" }}</td><td>{{ c.duration_months|default:"" }}</td><td>{{ c.decision_no }}</td>
-<td>{{ c.get_status_display }}</td><td>{{ c.renews|default:"" }}</td><td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'contract' c.pk %}">تعديل</a> · <a href="{% url 'document_upload' m.pk %}?contract={{ c.pk }}">إرفاق</a>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="8" class="muted">لا توجد عقود.</td></tr>{% endfor %}</table></div>
+<td>{{ c.get_status_display }}</td><td>{{ c.renews|default:"" }}</td><td>{% for d in c.documents.all %}{% with v=d.latest_version %}{% if v %}<a href="{% url 'document_download' v.pk %}?view=1" target="_blank">عرض</a>{% endif %}{% endwith %}{% empty %}<span class="muted">—</span>{% endfor %}</td><td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'contract' c.pk %}">تعديل / إرفاق ملف</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9" class="muted">لا توجد عقود.</td></tr>{% endfor %}</table></div>
 
 {% elif tab == "promotions" %}
 <div class="card">
