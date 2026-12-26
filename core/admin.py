@@ -81,3 +81,14 @@ class AuditAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# Arabic empty choice in the admin "action" list (Django's default is English).
+_orig_action_choices = admin.ModelAdmin.get_action_choices
+
+
+def _action_choices(self, request, default_choices=None):
+    return _orig_action_choices(self, request, default_choices=[("", "— اختر إجراءً —")])
+
+
+admin.ModelAdmin.get_action_choices = _action_choices

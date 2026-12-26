@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+{% block extrastyle %}<link rel="icon" href="{% static 'img/institute.png' %}"><link rel="stylesheet" href="{% static 'admin-theme.css' %}">{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}"><img src="{% static 'img/institute.png' %}" alt="شعار المعهد"><span>{{ site_header }}<small>{{ SYSTEM_NAME }}</small></span></a></div>
+{% endblock %}
+{% block userlinks %}<a href="/">← العودة إلى المنظومة</a> / {{ block.super }}{% endblock %}
+{% block nav-global %}{% endblock %}

@@ -1,0 +1,47 @@
+/* Settings screens (Django admin) in the same look as the rest of the system. Offline. */
+@font-face{font-family:"Plex Arabic";src:url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400}
+@font-face{font-family:"Plex Arabic";src:url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");font-weight:600}
+@font-face{font-family:"Plex Arabic";src:url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-weight:700}
+:root,html[data-theme="light"],html[data-theme="dark"]{
+  color-scheme:light;
+  --primary:#25785e;--secondary:#185040;--accent:#b89140;--primary-fg:#fff;
+  --body-fg:#1f2a24;--body-bg:#f3f5f1;--body-quiet-color:#6a776f;--body-medium-color:#46544b;--body-loud-color:#143f30;
+  --header-color:#e6efe9;--header-branding-color:#fff;--header-bg:#185040;--header-link-color:#fff;
+  --breadcrumbs-fg:#6a776f;--breadcrumbs-link-fg:#1e654f;--breadcrumbs-bg:#fff;
+  --link-fg:#1e654f;--link-hover-color:#143f30;--link-selected-fg:#143f30;
+  --hairline-color:#e4e9e2;--border-color:#d6ded7;--error-fg:#b3372a;
+  --message-success-bg:#e6f2ec;--message-warning-bg:#fdf4e3;--message-error-bg:#fbebe8;--message-info-bg:#eef5fb;
+  --darkened-bg:#f8faf7;--selected-bg:#e6f2ec;--selected-row:#f1f8f4;
+  --button-fg:#fff;--button-bg:#1e654f;--button-hover-bg:#143f30;
+  --default-button-bg:#25785e;--default-button-hover-bg:#143f30;
+  --close-button-bg:#8a968e;--close-button-hover-bg:#5e6a62;
+  --delete-button-bg:#b3372a;--delete-button-hover-bg:#8d2a20;
+  --object-tools-fg:#fff;--object-tools-bg:#1e654f;--object-tools-hover-bg:#143f30;
+  --font-family-primary:"Plex Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+}
+.theme-toggle{display:none!important}
+body{font-size:15px;background:var(--body-bg)}
+#header{background:linear-gradient(90deg,#143f30,#1e654f);border-bottom:3px solid var(--accent);padding:12px 32px;box-shadow:0 2px 12px rgba(20,63,48,.18)}
+#site-name a{display:flex;align-items:center;gap:14px;color:#fff;font-weight:700;font-size:19px}
+#site-name img{width:58px;height:58px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(184,145,64,.6)}
+#site-name span{display:flex;flex-direction:column;line-height:1.35}
+#site-name small{font-size:12.5px;font-weight:400;color:#cfe3d8}
+#user-tools{font-size:13px}#user-tools a{border-bottom:0}
+div.breadcrumbs{background:#fff;border-bottom:1px solid var(--hairline-color);padding:12px 32px;font-size:13.5px}
+#content{padding:24px 32px}
+h1{color:#143f30;font-weight:700}
+.module,#changelist .changelist-form-container,.inline-group{background:#fff;border:1px solid var(--hairline-color);border-radius:14px;box-shadow:0 1px 2px rgba(20,63,48,.05),0 4px 16px rgba(20,63,48,.06);overflow:hidden}
+.module h2,.module caption,.inline-group h2{background:#f1f8f4;color:#185040;font-weight:600;font-size:14px;padding:10px 14px}
+#nav-sidebar .module{border-radius:12px}
+thead th,tfoot td{background:#f8faf7;color:#46544b}
+tr:hover td{background:#f1f8f4}
+input[type=text],input[type=password],input[type=email],input[type=number],input[type=url],input[type=date],textarea,select,.vTextField{border:1px solid #d6ded7;border-radius:10px;padding:7px 10px;font-family:var(--font-family-primary)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#25785e;box-shadow:0 0 0 4px rgba(37,120,94,.13)}
+.button,input[type=submit],input[type=button],.submit-row input,a.button{border-radius:10px;padding:9px 16px;font-family:var(--font-family-primary);transition:background .18s}
+.submit-row{background:#fff;border:1px solid var(--hairline-color);border-radius:14px}
+.object-tools a{border-radius:20px}
+ul.messagelist li{border-radius:12px;margin-bottom:8px}
+#changelist-filter{border-radius:14px;border:1px solid var(--hairline-color)}
+.paginator{border-top:0}
+#site-name a,#site-name a:link,#site-name a:visited,#site-name span{color:#fff}
+.module h2,.module caption,.module caption a,.module h2 a,.inline-group h2{color:#185040!important}
