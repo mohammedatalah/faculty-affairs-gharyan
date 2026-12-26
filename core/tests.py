@@ -114,6 +114,9 @@ class FlowTests(TestCase):
     def test_promotion_approval_updates_rank(self):
         mem = self.make_member()
         to = m.AcademicRank.objects.get(name="أستاذ مساعد")
+        r = self.client.post(f"/members/{mem.pk}/promotion/new/", {
+            "from_rank": self.rank.pk, "to_rank": to.pk, "stage": "approved"})
+        self.assertEqual(r.status_code, 200)  # approval needs a date
         self.client.post(f"/members/{mem.pk}/promotion/new/", {
             "from_rank": self.rank.pk, "to_rank": to.pk, "stage": "approved",
             "effective_date": "2026-10-01"})
@@ -122,6 +125,8 @@ class FlowTests(TestCase):
         self.assertEqual(mem.rank_date, date(2026, 10, 1))
         p = mem.promotions.get()
         self.assertEqual(len(p.missing_documents()), 10)
+        # next promotion counted from the approval: assistant prof (PhD) + 4 years
+        self.assertEqual(mem.expected_promotion_date(), date(2030, 10, 1))
         self.assertEqual(self.client.get(f"/promotions/{p.pk}/").status_code, 200)
 
     def test_coordinator_sees_only_department(self):
@@ -195,3 +200,50 @@ class BackupTests(TransactionTestCase):
         r = self.client.post("/backup/")
         self.assertEqual(r.status_code, 302)
         self.assertTrue(list((TMP / "backups").glob("backup_*.zip")))
+
+
+class OfficeChangesTests(TestCase):
+    """Changes requested by the office in December 2026."""
+
+    def setUp(self):
+        self.user = m.User.objects.create_user("clerk", password="pass12345", role="staff")
+        self.client.login(username="clerk", password="pass12345")
+        self.dep = m.Department.objects.first()
+
+    def test_qualification_choices(self):
+        labels = [l for _, l in m.QUALIFICATION_CHOICES]
+        self.assertEqual(labels, ["بكالوريوس", "ليسانس", "دبلوم عالي", "ماجستير", "دكتوراه"])
+
+    def test_document_types(self):
+        active = set(m.DocumentType.objects.filter(scope="member", is_active=True, is_required=True)
+                     .values_list("name", flat=True))
+        self.assertIn("شهادة البكالوريوس أو الليسانس أو الدبلوم العالي مع كشف الدرجات", active)
+        self.assertIn("إذن بالتعاقد وقرار تغيير الصفة والتسوية العلمية", active)
+        self.assertIn("الشهادة الصحية", active)
+        self.assertIn("السيرة الذاتية", active)
+        self.assertIn("استمرارية العمل", active)
+        self.assertNotIn("إفادة حسن السيرة", active)
+        self.assertTrue(m.DocumentType.objects.filter(name="إفادة حسن السيرة", is_active=False).exists())
+
+    def test_old_rank_date_does_not_hide_recent_promotion(self):
+        """Promoted to assistant professor in 2023 but the file still has an old rank date."""
+        lect = m.AcademicRank.objects.get(name="محاضر")
+        asst = m.AcademicRank.objects.get(name="أستاذ مساعد")
+        mem = m.Member.objects.create(full_name="س", department=self.dep, highest_qualification="phd",
+                                      current_rank=asst, rank_date=date(2019, 10, 19))
+        m.Promotion.objects.create(member=mem, from_rank=lect, to_rank=asst, stage="approved",
+                                   effective_date=date(2023, 5, 1))
+        self.assertEqual(mem.expected_promotion_date(), date(2027, 5, 1))
+
+    def test_research_step_choices(self):
+        r = self.client.get(f"/members/{m.Member.objects.create(full_name='ب', department=self.dep).pk}/research/new/")
+        for label in ["من محاضر مساعد إلى محاضر", "من محاضر إلى أستاذ مساعد",
+                      "من أستاذ مساعد إلى أستاذ مشارك", "من أستاذ مشارك إلى أستاذ"]:
+            self.assertContains(r, label)
+        self.assertNotContains(r, "من معيد إلى محاضر مساعد")
+
+    def test_action_types(self):
+        labels = dict(m.Action.TYPE_CHOICES)
+        self.assertEqual(labels["termination"], "تقاعد")
+        self.assertEqual(labels["transfer"], "نقل")
+        self.assertNotIn("إنهاء خدمة", labels.values())

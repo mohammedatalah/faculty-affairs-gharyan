@@ -101,18 +101,26 @@ class PromotionForm(StyledMixin, forms.ModelForm):
         fields = ["from_rank", "to_rank", "stage", "expected_review_date", "submitted_date",
                   "decision_no", "decision_date", "effective_date", "notes"]
 
+    def clean(self):
+        data = super().clean()
+        if data.get("stage") == "approved" and not (data.get("effective_date") or data.get("decision_date")):
+            self.add_error("effective_date",
+                           "أدخل تاريخ النفاذ أو تاريخ القرار، فمنه يُحسب موعد الترقية القادمة")
+        return data
+
 
 class ResearchForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = m.ResearchOutput
         fields = ["title", "journal", "published_date", "is_peer_reviewed", "not_from_thesis",
-                  "used_in_promotion"]
+                  "used_for_rank"]
 
     def __init__(self, *args, member=None, **kwargs):
         super().__init__(*args, **kwargs)
-        member = member or getattr(self.instance, "member", None)
-        self.fields["used_in_promotion"].queryset = (
-            m.Promotion.objects.filter(member=member) if member else m.Promotion.objects.none())
+        field = self.fields["used_for_rank"]
+        field.queryset = m.AcademicRank.research_targets()
+        field.label_from_instance = lambda r: r.step_label
+        field.empty_label = "لم يُستخدم بعد"
 
 
 class ActionForm(StyledMixin, forms.ModelForm):
@@ -147,6 +155,7 @@ class DocumentForm(StyledMixin, forms.ModelForm):
         self.fields["promotion"].queryset = m.Promotion.objects.filter(member=member)
         self.fields["contract"].queryset = m.Contract.objects.filter(member=member)
         self.fields["action"].queryset = m.Action.objects.filter(member=member)
+        self.fields["document_type"].queryset = m.DocumentType.objects.filter(is_active=True)
         self.fields["document_type"].label_from_instance = (
             lambda t: f"{t.get_scope_display()} — {t.category} — {t.name}")
 

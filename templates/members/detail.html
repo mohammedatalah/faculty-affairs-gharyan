@@ -19,7 +19,7 @@
 {% if tab == "info" %}
 <div class="card"><dl class="facts">
   <dt>الرمز الداخلي</dt><dd>{{ m.internal_code }}</dd>
-  <dt>الرقم الوظيفي</dt><dd>{{ m.employee_no|default:"—" }}</dd>
+  <dt>رقم المنظومة</dt><dd>{{ m.employee_no|default:"—" }}</dd>
   <dt>رقم الملف الورقي</dt><dd>{{ m.paper_file_no|default:"—" }}</dd>
   <dt>التخصص</dt><dd>{{ m.specialization|default:"—" }}</dd>
   <dt>أعلى مؤهل</dt><dd>{{ m.get_highest_qualification_display|default:"—" }}</dd>
@@ -69,8 +69,10 @@
 
 {% elif tab == "promotions" %}
 <div class="card">
-<p>{% if expected_promotion %}الموعد التقديري للترقية القادمة: <b>{{ expected_promotion|date:"Y-m-d" }}</b> إلى {{ promotion_rule.to_rank }} ({{ promotion_rule.min_years }} سنوات، {{ promotion_rule.min_research|default:"؟" }} بحوث). <span class="note">تقديري ويحتاج تحققاً.</span>
-{% elif promotion_rule %}لحساب الموعد أدخل تاريخ الحصول على الدرجة الحالية.{% else %}لا توجد قاعدة ترقية لهذه الدرجة والمؤهل.{% endif %}
+<p>{% if expected_promotion %}الموعد التقديري للترقية القادمة: <b>{{ expected_promotion|date:"Y-m-d" }}</b> إلى {{ promotion_rule.to_rank }}.
+<br><span class="muted">طريقة الحساب: تاريخ الحصول على درجة {{ m.current_rank }} ({{ rank_since|date:"Y-m-d" }}) + {{ promotion_rule.min_years }} سنوات لحملة {{ m.get_highest_qualification_display }}، مع {{ promotion_rule.min_research|default:"؟" }} بحوث.</span>
+<br><span class="note">موعد تقديري: تأكد من تاريخ الترقية الفعلي واللوائح المعمول بها قبل اعتماده.{% if expected_promotion < today %} الموعد مضى، فراجع تاريخ الدرجة في البيانات.{% endif %}</span>
+{% elif promotion_rule %}لحساب الموعد أدخل تاريخ الحصول على الدرجة الحالية في البيانات، أو سجّل ترقية معتمدة بتاريخ نفاذها.{% else %}لا توجد قاعدة ترقية لهذه الدرجة والمؤهل.{% endif %}
 البحوث المحكّمة غير المستخدمة: <b>{{ research_count }}</b></p>
 {% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'promotion' %}">+ فتح ملف ترقية</a>{% endif %}
 <table><tr><th>من</th><th>إلى</th><th>المرحلة</th><th>تاريخ التقديم</th><th>القرار</th><th>النفاذ</th><th></th></tr>
@@ -81,7 +83,7 @@
 {% elif tab == "research" %}
 <div class="card">{% if user.can_edit %}<a class="btn primary" href="{% url 'child_new' m.pk 'research' %}">+ إضافة بحث</a>{% endif %}
 <table><tr><th>العنوان</th><th>المجلة</th><th>التاريخ</th><th>محكّم</th><th>استُخدم في</th><th></th></tr>
-{% for r in research %}<tr><td>{{ r.title }}</td><td>{{ r.journal }}</td><td>{{ r.published_date|date:"Y-m-d" }}</td><td>{{ r.is_peer_reviewed|yesno:"نعم,لا" }}</td><td>{{ r.used_in_promotion|default:"—" }}</td>
+{% for r in research %}<tr><td>{{ r.title }}</td><td>{{ r.journal }}</td><td>{{ r.published_date|date:"Y-m-d" }}</td><td>{{ r.is_peer_reviewed|yesno:"نعم,لا" }}</td><td>{% if r.used_for_rank %}{{ r.used_for_rank.step_label }}{% else %}—{% endif %}</td>
 <td>{% if user.can_edit %}<a href="{% url 'child_edit' m.pk 'research' r.pk %}">تعديل</a>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="6" class="muted">لا توجد بحوث.</td></tr>{% endfor %}</table></div>
 

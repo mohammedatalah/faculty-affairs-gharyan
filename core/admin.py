@@ -50,9 +50,10 @@ class RuleAdmin(ManagerAccess, admin.ModelAdmin):
 
 @admin.register(m.DocumentType)
 class DocTypeAdmin(ManagerAccess, admin.ModelAdmin):
-    list_display = ("name", "category", "scope", "is_required", "applies_to", "condition", "sort_order")
-    list_filter = ("scope", "is_required", "category")
-    list_editable = ("is_required", "sort_order")
+    list_display = ("name", "category", "scope", "is_required", "is_active", "applies_to", "condition",
+                    "sort_order")
+    list_filter = ("scope", "is_required", "is_active", "category")
+    list_editable = ("is_required", "is_active", "sort_order")
 
 
 @admin.register(m.AlertRule)

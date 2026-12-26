@@ -21,7 +21,7 @@
 
 {% elif kind == "promotions" %}<p class="note">المواعيد تقديرية بحسب قواعد الترقية، وتُراجع من الموظف المختص وفق اللائحة.</p>
 <table><tr><th>ت</th><th>العضو</th><th>القسم</th><th>الدرجة الحالية</th><th>منذ</th><th>إلى</th><th>الموعد التقديري</th><th>البحوث المطلوبة</th></tr>
-{% for r in rows %}<tr class="{% if r.overdue %}late{% endif %}"><td>{{ forloop.counter }}</td><td>{{ r.member }}</td><td>{{ r.member.department }}</td><td>{{ r.member.current_rank }}</td><td>{{ r.member.rank_date|date:"Y-m-d" }}</td><td>{{ r.rule.to_rank }}</td><td>{{ r.date|date:"Y-m-d" }}</td><td>{{ r.rule.min_research }}</td></tr>{% empty %}<tr><td colspan="8" class="muted">لا توجد ترقيات في هذه الفترة.</td></tr>{% endfor %}</table>
+{% for r in rows %}<tr class="{% if r.overdue %}late{% endif %}"><td>{{ forloop.counter }}</td><td>{{ r.member }}</td><td>{{ r.member.department }}</td><td>{{ r.member.current_rank }}</td><td>{{ r.since|date:"Y-m-d" }}</td><td>{{ r.rule.to_rank }}</td><td>{{ r.date|date:"Y-m-d" }}</td><td>{{ r.rule.min_research }}</td></tr>{% empty %}<tr><td colspan="8" class="muted">لا توجد ترقيات في هذه الفترة.</td></tr>{% endfor %}</table>
 
 {% elif kind == "actions" %}<table><tr><th>ت</th><th>العضو</th><th>الإجراء</th><th>المطلوب</th><th>الموعد</th><th>المسؤول</th><th>الحالة</th></tr>
 {% for r in rows %}<tr class="{% if r.late %}late{% endif %}"><td>{{ forloop.counter }}</td><td>{{ r.action.member }}</td><td>{{ r.action.get_action_type_display }}</td><td>{{ r.action.required_step }}</td><td>{{ r.date|date:"Y-m-d"|default:"—" }}</td><td>{{ r.action.assigned_to|default:"" }}</td><td>{{ r.action.get_status_display }}{% if r.late %} (متأخر){% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="muted">لا توجد إجراءات مفتوحة.</td></tr>{% endfor %}</table>

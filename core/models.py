@@ -36,14 +36,30 @@ class AcademicRank(models.Model):
     def __str__(self):
         return self.name
 
+    def previous(self):
+        return AcademicRank.objects.filter(sort_order__lt=self.sort_order).order_by("-sort_order").first()
+
+    @property
+    def step_label(self):
+        prev = self.previous()
+        return f"من {prev} إلى {self}" if prev else str(self)
+
+    @classmethod
+    def research_targets(cls):
+        return cls.objects.exclude(name__in=RESEARCH_EXCLUDED_TARGET_RANKS).filter(sort_order__gt=1)
+
 
 QUALIFICATION_CHOICES = [
-    ("bachelor", "بكالوريوس / ليسانس"),
-    ("diploma", "دبلوم عالٍ"),
+    ("bachelor", "بكالوريوس"),
+    ("licentiate", "ليسانس"),
+    ("diploma", "دبلوم عالي"),
     ("master", "ماجستير"),
     ("phd", "دكتوراه"),
-    ("other", "أخرى"),
 ]
+
+# Ranks a research paper can be counted towards ("used in promotion to ...").
+# To offer another step (e.g. معيد ← محاضر مساعد), remove its target rank from this list.
+RESEARCH_EXCLUDED_TARGET_RANKS = ["معيد", "محاضر مساعد"]
 
 
 class PromotionRule(models.Model):
@@ -91,6 +107,8 @@ class DocumentType(models.Model):
     applies_to = models.CharField("تنطبق على", max_length=20, choices=APPLIES_TO_CHOICES, default="all")
     condition = models.CharField("شرط", max_length=20, choices=CONDITION_CHOICES, blank=True)
     sort_order = models.PositiveSmallIntegerField("الترتيب", default=0)
+    is_active = models.BooleanField("مفعّلة", default=True,
+                                    help_text="ألغِ التفعيل لإخفاء النوع مؤقتاً دون حذف الوثائق المرفوعة")
 
     class Meta:
         verbose_name = "نوع وثيقة"
@@ -171,7 +189,7 @@ class Member(models.Model):
     GENDER_CHOICES = [("m", "ذكر"), ("f", "أنثى")]
 
     internal_code = models.CharField("الرمز الداخلي", max_length=20, unique=True, editable=False)
-    employee_no = models.CharField("الرقم الوظيفي", max_length=40, blank=True)
+    employee_no = models.CharField("رقم المنظومة", max_length=40, blank=True)
     paper_file_no = models.CharField("رقم الملف الورقي", max_length=40, blank=True)
     member_type = models.CharField("الصفة", max_length=20, choices=TYPE_CHOICES, default="faculty")
     full_name = models.CharField("الاسم الرباعي", max_length=200)
@@ -225,18 +243,32 @@ class Member(models.Model):
             from_rank_id=self.current_rank_id, qualification=self.highest_qualification
         ).select_related("to_rank").first()
 
+    def current_rank_since(self):
+        """Date the member obtained the current rank.
+
+        Uses the latest approved promotion to the current rank when it is newer than
+        the date typed in the member file, so an old date cannot hide a recent promotion.
+        """
+        best = self.rank_date
+        if self.current_rank_id:
+            for p in self.promotions.filter(stage="approved", to_rank_id=self.current_rank_id):
+                d = p.effective_date or p.decision_date
+                if d and (best is None or d > best):
+                    best = d
+        return best
+
     def expected_promotion_date(self):
         rule = self.promotion_rule()
-        if not rule or not rule.min_years or not self.rank_date:
+        since = self.current_rank_since()
+        if not rule or not rule.min_years or not since:
             return None
-        d = self.rank_date
         try:
-            return d.replace(year=d.year + rule.min_years)
+            return since.replace(year=since.year + rule.min_years)
         except ValueError:  # 29 Feb
-            return d.replace(year=d.year + rule.min_years, day=28)
+            return since.replace(year=since.year + rule.min_years, day=28)
 
     def required_document_types(self, scope="member"):
-        qs = DocumentType.objects.filter(scope=scope, is_required=True)
+        qs = DocumentType.objects.filter(scope=scope, is_required=True, is_active=True)
         result = []
         quals = set(self.qualifications.values_list("degree", flat=True))
         if self.highest_qualification:
@@ -412,14 +444,14 @@ class Promotion(models.Model):
     def missing_documents(self):
         present = set(self.documents.filter(is_archived=False)
                       .values_list("document_type_id", flat=True))
-        return [t for t in DocumentType.objects.filter(scope="promotion", is_required=True)
+        return [t for t in DocumentType.objects.filter(scope="promotion", is_required=True, is_active=True)
                 if t.id not in present]
 
     def apply_to_member(self):
-        """On approval, move the member to the new rank."""
+        """On approval, move the member to the new rank from the promotion's own date."""
         m = self.member
         m.current_rank = self.to_rank
-        m.rank_date = self.effective_date or self.decision_date or date.today()
+        m.rank_date = self.effective_date or self.decision_date
         m.save()
 
 
@@ -431,7 +463,9 @@ class ResearchOutput(models.Model):
     is_peer_reviewed = models.BooleanField("محكّم", default=True)
     not_from_thesis = models.BooleanField("غير مشتق من الرسالة", default=True)
     used_in_promotion = models.ForeignKey(Promotion, models.SET_NULL, null=True, blank=True,
-                                          related_name="research", verbose_name="استُخدم في ترقية")
+                                          related_name="research", verbose_name="ملف الترقية")
+    used_for_rank = models.ForeignKey(AcademicRank, models.SET_NULL, null=True, blank=True,
+                                      related_name="+", verbose_name="استُخدم في الترقية")
 
     class Meta:
         verbose_name = "بحث"
@@ -451,7 +485,7 @@ class Action(models.Model):
         ("secondment", "إيفاد"),
         ("sabbatical", "تفرغ علمي"),
         ("allowance", "علاوة / تسوية"),
-        ("termination", "إنهاء خدمة"),
+        ("termination", "تقاعد"),
         ("other", "أخرى"),
     ]
     STATUS_CHOICES = [("open", "مفتوح"), ("in_progress", "قيد الإجراء"),

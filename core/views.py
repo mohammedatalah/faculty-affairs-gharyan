@@ -98,6 +98,7 @@ def promotion_alerts(members, days=None):
         if d and d <= limit:
             rule = mem.promotion_rule()
             rows.append({"member": mem, "date": d, "rule": rule, "overdue": d < date.today(),
+                         "since": mem.current_rank_since(),
                          "in_progress": mem.id in open_promo})
     rows.sort(key=lambda r: r["date"])
     return rows
@@ -243,7 +244,9 @@ def member_detail(request, pk):
         "qualifications": mem.qualifications.all(),
         "expected_promotion": mem.expected_promotion_date(),
         "promotion_rule": mem.promotion_rule(),
-        "research_count": mem.research.filter(is_peer_reviewed=True, used_in_promotion__isnull=True).count(),
+        "research_count": mem.research.filter(is_peer_reviewed=True, used_for_rank__isnull=True).count(),
+        "rank_since": mem.current_rank_since(),
+        "today": date.today(),
         "history": m.AuditLog.objects.filter(
             Q(table_name="member", record_id=str(mem.pk)) |
             Q(record_id__in=[str(d) for d in mem.documents.values_list("id", flat=True)],
@@ -287,9 +290,11 @@ def child_edit(request, member_pk, kind, pk=None):
             old_stage = model.objects.filter(pk=obj.pk).values_list("stage", flat=True).first() \
                 if kind == "promotion" and obj.pk else None
             obj = form.save()
-            if kind == "promotion" and obj.stage == "approved" and old_stage != "approved":
+            if kind == "promotion" and obj.stage == "approved" and (
+                    old_stage != "approved" or obj.member.current_rank_id == obj.to_rank_id):
                 obj.apply_to_member()
-                messages.info(request, f"تم تحديث درجة العضو إلى {obj.to_rank}")
+                messages.info(request, f"تم تحديث درجة العضو إلى {obj.to_rank} "
+                                       f"من تاريخ {obj.effective_date or obj.decision_date}")
             if kind == "contract" and obj.renews and obj.renews.status == "active":
                 obj.renews.status = "renewed"
                 obj.renews.save()
@@ -320,8 +325,8 @@ def promotion_detail(request, pk):
                                           qualification=p.member.highest_qualification).first()
     ctx = {"p": p, "missing": p.missing_documents(),
            "docs": p.documents.filter(is_archived=False).select_related("document_type"),
-           "research": p.research.all(), "rule": rule,
-           "available_research": p.member.research.filter(used_in_promotion__isnull=True,
+           "research": p.member.research.filter(used_for_rank=p.to_rank), "rule": rule,
+           "available_research": p.member.research.filter(used_for_rank__isnull=True,
                                                           is_peer_reviewed=True)}
     return render(request, "promotion.html", ctx)
 
@@ -524,7 +529,7 @@ def backup_download(request, name):
 # ------------------------------------------------------------------ import
 IMPORT_COLUMNS = ["الاسم", "القسم", "الصفة", "المؤهل", "الجهة المانحة", "البلد", "سنة الحصول",
                   "الدرجة العلمية", "سنة التعيين", "التخصص", "الهاتف"]
-QUAL_MAP = {"دكتوراه": "phd", "ماجستير": "master", "بكالوريوس": "bachelor", "ليسانس": "bachelor",
+QUAL_MAP = {"دكتوراه": "phd", "ماجستير": "master", "بكالوريوس": "bachelor", "ليسانس": "licentiate",
             "دبلوم عالي": "diploma", "دبلوم عال": "diploma"}
 
 
