@@ -127,8 +127,7 @@ def dashboard(request):
                   if mem.missing_documents()]
     ctx = {
         "total": total,
-        "faculty": members.filter(member_type="faculty").count(),
-        "assistants": members.filter(member_type="assistant").count(),
+        "legacy_assistants": list(members.filter(Q(member_type="assistant") | Q(current_rank__name="معيد"))),
         "incomplete_count": len(incomplete),
         "complete_count": total - len(incomplete),
         "contracts": contract_alerts(members)[:10],
@@ -166,8 +165,8 @@ def member_list(request):
     qs = filtered_members(request)
     if request.GET.get("export") == "csv":
         return members_csv(request, qs)
-    ctx = {"members": qs, "departments": m.Department.objects.all(),
-           "ranks": m.AcademicRank.objects.all(), "types": m.Member.TYPE_CHOICES,
+    ctx = {"members": qs, "departments": m.Department.objects.filter(Q(is_active=True) | Q(member__isnull=False)).distinct(),
+           "ranks": m.AcademicRank.objects.exclude(name="معيد"),
            "statuses": m.Member.STATUS_CHOICES, "quals": m.QUALIFICATION_CHOICES,
            "count": qs.count()}
     return render(request, "members/list.html", ctx)
@@ -178,10 +177,10 @@ def members_csv(request, qs):
     resp["Content-Disposition"] = 'attachment; filename="members.csv"'
     resp.write("\ufeff")
     w = csv.writer(resp)
-    w.writerow(["الرمز", "الاسم", "الصفة", "القسم", "التخصص", "المؤهل", "الدرجة العلمية",
+    w.writerow(["الرمز", "الاسم", "القسم", "التخصص", "المؤهل", "الدرجة العلمية",
                 "الدرجة الوظيفية", "تاريخ الدرجة", "تاريخ التعيين", "الحالة", "الهاتف"])
     for x in qs:
-        w.writerow([x.internal_code, x.full_name, x.get_member_type_display(), x.department,
+        w.writerow([x.internal_code, x.full_name, x.department,
                     x.specialization, x.get_highest_qualification_display(), x.current_rank or "",
                     x.current_rank.job_grade if x.current_rank else "", x.rank_date or "",
                     x.appointment_date.year if x.appointment_year_only and x.appointment_date
@@ -441,7 +440,7 @@ def reports(request, kind=None):
         raise Http404
     members = visible_members(request.user).filter(is_archived=False)
     ctx = {"kind": kind, "title": dict(REPORTS)[kind], "today": date.today(),
-           "departments": m.Department.objects.all()}
+           "departments": m.Department.objects.filter(Q(is_active=True) | Q(member__isnull=False)).distinct()}
     dep = request.GET.get("department")
     if dep:
         members = members.filter(department_id=dep)
@@ -584,8 +583,7 @@ def import_members(request):
                 rank = ranks.get((r.get("الدرجة العلمية") or "").strip())
                 ay = _year(r.get("سنة التعيين"))
                 mem = m.Member(full_name=name, department=dep,
-                               member_type="assistant" if (r.get("الصفة") or "").strip() == "معيد"
-                               or (rank and rank.name == "معيد") else "faculty",
+                               member_type="faculty",
                                highest_qualification=qual, current_rank=rank,
                                specialization=r.get("التخصص") or "", phone=r.get("الهاتف") or "",
                                appointment_date=date(ay, 1, 1) if ay else None,

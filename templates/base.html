@@ -20,7 +20,7 @@
       <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>لوحة المتابعة</a>
     {% if user.role != 'tech' or user.is_superuser %}
     <a href="{% url 'member_list' %}" class="{% if p|slice:':9' == '/members/' or p|slice:':11' == '/documents/' or p|slice:':12' == '/promotions/' %}active{% endif %}">
-      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6-.3 4.9 1.2 5.5 4.4"/></svg>الأعضاء والمعيدون</a>
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6-.3 4.9 1.2 5.5 4.4"/></svg>أعضاء هيئة التدريس</a>
     <a href="{% url 'reports' %}" class="{% if p|slice:':9' == '/reports/' %}active{% endif %}">
       <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</a>
     {% endif %}

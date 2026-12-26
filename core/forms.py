@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
@@ -42,15 +43,20 @@ class MemberForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = m.Member
-        fields = ["full_name", "member_type", "department", "specialization", "highest_qualification",
+        fields = ["full_name", "department", "specialization", "highest_qualification",
                   "current_rank", "rank_date", "appointment_date", "appointment_year", "start_date",
                   "employment_status", "employee_no", "paper_file_no", "national_id", "gender",
                   "birth_date", "phone", "email", "address", "notes"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["department"].queryset = m.Department.objects.filter(is_active=True)
         inst = self.instance
+        # Inactive departments are hidden, except the one this member is still in.
+        self.fields["department"].queryset = m.Department.objects.filter(
+            Q(is_active=True) | Q(pk=inst.department_id or 0))
+        # Teaching assistants are no longer handled by the system.
+        self.fields["current_rank"].queryset = m.AcademicRank.objects.filter(
+            ~Q(name="معيد") | Q(pk=inst.current_rank_id or 0))
         if inst.pk and inst.appointment_year_only and inst.appointment_date:
             self.initial["appointment_year"] = inst.appointment_date.year
             self.initial["appointment_date"] = None
@@ -100,6 +106,13 @@ class PromotionForm(StyledMixin, forms.ModelForm):
         model = m.Promotion
         fields = ["from_rank", "to_rank", "stage", "expected_review_date", "submitted_date",
                   "decision_no", "decision_date", "effective_date", "notes"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        inst = self.instance
+        for name in ("from_rank", "to_rank"):
+            self.fields[name].queryset = m.AcademicRank.objects.filter(
+                ~Q(name="معيد") | Q(pk=getattr(inst, name + "_id", None) or 0))
 
     def clean(self):
         data = super().clean()

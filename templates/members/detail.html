@@ -2,7 +2,7 @@
 {% block content %}
 <div class="head-row">
   <div><h1>{{ m.full_name }} {% if m.is_archived %}<span class="tag">مؤرشف</span>{% endif %}</h1>
-  <p class="muted">{{ m.internal_code }} · {{ m.get_member_type_display }} · {{ m.department }} · {{ m.current_rank|default:"درجة غير محددة" }}{% if m.current_rank %} (الدرجة الوظيفية {{ m.current_rank.job_grade }}){% endif %}</p></div>
+  <p class="muted">{{ m.internal_code }} · {{ m.department }} · {{ m.current_rank|default:"درجة غير محددة" }}{% if m.current_rank %} (الدرجة الوظيفية {{ m.current_rank.job_grade }}){% endif %}</p></div>
   <div class="no-print">
   {% if user.can_edit %}<a class="btn primary" href="{% url 'member_edit' m.pk %}">تعديل البيانات</a>
   <form method="post" action="{% url 'member_archive' m.pk %}" class="inline" onsubmit="return confirm('تأكيد؟')">{% csrf_token %}<button class="btn">{% if m.is_archived %}إعادة تفعيل{% else %}أرشفة الملف{% endif %}</button></form>{% endif %}

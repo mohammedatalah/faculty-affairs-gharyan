@@ -58,7 +58,6 @@ QUALIFICATION_CHOICES = [
 ]
 
 # Ranks a research paper can be counted towards ("used in promotion to ...").
-# To offer another step (e.g. معيد ← محاضر مساعد), remove its target rank from this list.
 RESEARCH_EXCLUDED_TARGET_RANKS = ["معيد", "محاضر مساعد"]
 
 
@@ -89,7 +88,6 @@ DOC_SCOPE_CHOICES = [
 APPLIES_TO_CHOICES = [
     ("all", "الكل"),
     ("faculty", "أعضاء هيئة التدريس"),
-    ("assistant", "المعيدون"),
 ]
 CONDITION_CHOICES = [
     ("", "دائماً"),
@@ -179,7 +177,7 @@ class User(AbstractUser):
 class Member(models.Model):
     TYPE_CHOICES = [("faculty", "عضو هيئة تدريس"), ("assistant", "معيد")]
     STATUS_CHOICES = [
-        ("active", "على رأس العمل"),
+        ("active", "مستمر بالعمل"),
         ("secondment", "موفد"),
         ("loan", "معار"),
         ("delegated", "منتدب"),

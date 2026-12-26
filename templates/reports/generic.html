@@ -10,8 +10,8 @@
 <p class="muted">تاريخ التقرير: {{ today|date:"Y-m-d" }}</p>
 
 {% if groups %}{% for key, rows in groups.items %}<h2>{{ key }} <small class="muted">({{ rows|length }})</small></h2>
-<table><tr><th>ت</th><th>الاسم</th><th>الصفة</th>{% if kind == 'by_rank' %}<th>القسم</th>{% else %}<th>الدرجة العلمية</th>{% endif %}<th>المؤهل</th><th>التخصص</th><th>تاريخ التعيين</th></tr>
-{% for x in rows %}<tr><td>{{ forloop.counter }}</td><td>{{ x.full_name }}</td><td>{{ x.get_member_type_display }}</td><td>{% if kind == 'by_rank' %}{{ x.department }}{% else %}{{ x.current_rank|default:"" }}{% endif %}</td><td>{{ x.get_highest_qualification_display }}</td><td>{{ x.specialization }}</td><td>{% if x.appointment_year_only %}{{ x.appointment_date|date:"Y" }}{% else %}{{ x.appointment_date|date:"Y-m-d" }}{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
+<table><tr><th>ت</th><th>الاسم</th>{% if kind == 'by_rank' %}<th>القسم</th>{% else %}<th>الدرجة العلمية</th>{% endif %}<th>المؤهل</th><th>التخصص</th><th>تاريخ التعيين</th></tr>
+{% for x in rows %}<tr><td>{{ forloop.counter }}</td><td>{{ x.full_name }}</td><td>{% if kind == 'by_rank' %}{{ x.department }}{% else %}{{ x.current_rank|default:"" }}{% endif %}</td><td>{{ x.get_highest_qualification_display }}</td><td>{{ x.specialization }}</td><td>{% if x.appointment_year_only %}{{ x.appointment_date|date:"Y" }}{% else %}{{ x.appointment_date|date:"Y-m-d" }}{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
 
 {% elif kind == "missing_docs" %}<table><tr><th>ت</th><th>العضو</th><th>القسم</th><th>الوثائق الناقصة</th></tr>
 {% for r in rows %}<tr><td>{{ forloop.counter }}</td><td><a href="{% url 'member_detail' r.member.pk %}?tab=documents">{{ r.member }}</a></td><td>{{ r.member.department }}</td><td>{% for t in r.missing %}{{ t.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</td></tr>{% empty %}<tr><td colspan="4" class="muted">كل الملفات مكتملة.</td></tr>{% endfor %}</table>

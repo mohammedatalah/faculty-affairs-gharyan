@@ -45,7 +45,8 @@ class FlowTests(TestCase):
 
     def test_seed_data(self):
         self.assertEqual(m.AcademicRank.objects.get(name="أستاذ").job_grade, 14)
-        self.assertEqual(m.Department.objects.count(), 7)
+        self.assertEqual(m.Department.objects.count(), 6)
+        self.assertFalse(m.Department.objects.filter(name__in=["القسم العام", "العام"]).exists())
         self.assertEqual(m.DocumentType.objects.filter(scope="promotion", is_required=True).count(), 10)
 
     def test_internal_code(self):
@@ -247,3 +248,36 @@ class OfficeChangesTests(TestCase):
         self.assertEqual(labels["termination"], "تقاعد")
         self.assertEqual(labels["transfer"], "نقل")
         self.assertNotIn("إنهاء خدمة", labels.values())
+
+
+class GeneralDepartmentMigrationTests(TestCase):
+    def test_general_department_kept_inactive_when_used(self):
+        import importlib
+        from django.apps import apps as global_apps
+        mig = importlib.import_module("core.migrations.0006_drop_general_department")
+        dep = m.Department.objects.create(name="القسم العام")
+        member = m.Member.objects.create(full_name="عضو تجريبي", department=dep)
+        mig.forward(global_apps, None)
+        dep.refresh_from_db()
+        self.assertFalse(dep.is_active)
+        member.refresh_from_db()
+        self.assertEqual(member.department_id, dep.pk)
+        form = __import__("core.forms", fromlist=["MemberForm"]).MemberForm(instance=member)
+        self.assertIn(dep, form.fields["department"].queryset)
+        other = __import__("core.forms", fromlist=["MemberForm"]).MemberForm()
+        self.assertNotIn(dep, other.fields["department"].queryset)
+
+
+class NoTeachingAssistantsTests(TestCase):
+    def test_rank_removed_and_legacy_records_flagged(self):
+        self.assertFalse(m.AcademicRank.objects.filter(name="معيد").exists())
+        self.assertFalse(m.PromotionRule.objects.filter(from_rank__name="معيد").exists())
+        u = m.User.objects.create_user("mgr", password="x12345678", role="manager")
+        dep = m.Department.objects.first()
+        old = m.Member.objects.create(full_name="سجل قديم", department=dep, member_type="assistant")
+        self.client.force_login(u)
+        r = self.client.get("/")
+        self.assertContains(r, "سجل قديم")
+        self.assertNotContains(self.client.get("/members/"), "المعيدون")
+        old.refresh_from_db()
+        self.assertEqual(old.member_type, "assistant")

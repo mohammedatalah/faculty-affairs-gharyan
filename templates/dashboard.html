@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>لوحة المتابعة</h1>
+{% if legacy_assistants %}<div class="msg warning">يوجد {{ legacy_assistants|length }} سجل مُدخل سابقاً بصفة أو درجة «معيد»: {% for x in legacy_assistants %}<a href="{% url 'member_detail' x.pk %}">{{ x.full_name }}</a>{% if not forloop.last %}، {% endif %}{% endfor %}. المنظومة لم تعد تخص المعيدين، فراجع هذه السجلات (تعديل الدرجة أو الأرشفة).</div>{% endif %}
 <div class="stats">
-  <a class="stat" href="{% url 'member_list' %}"><b>{{ total }}</b><span>إجمالي الملفات</span></a>
-  <a class="stat" href="{% url 'member_list' %}?type=faculty"><b>{{ faculty }}</b><span>أعضاء هيئة تدريس</span></a>
-  <a class="stat" href="{% url 'member_list' %}?type=assistant"><b>{{ assistants }}</b><span>معيدون</span></a>
+  <a class="stat" href="{% url 'member_list' %}"><b>{{ total }}</b><span>أعضاء هيئة التدريس</span></a>
   <a class="stat ok" href="{% url 'report' 'missing_docs' %}"><b>{{ complete_count }}</b><span>ملفات مكتملة</span></a>
   <a class="stat warn" href="{% url 'report' 'missing_docs' %}"><b>{{ incomplete_count }}</b><span>ملفات ناقصة</span></a>
 </div>
