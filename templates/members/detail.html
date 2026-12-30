@@ -9,6 +9,7 @@
   <button class="btn" onclick="window.print()">طباعة</button>
   </div>
 </div>
+{% if pending_archive %}<div class="msg info">طلب أرشفة هذا الملف من جهاز «{{ pending_archive.requested_pc }}» بانتظار موافقة الجهاز الإداري.</div>{% endif %}
 {% if missing %}<div class="msg warning">الملف ينقصه {{ missing|length }} وثيقة: {% for t in missing %}{{ t.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</div>{% endif %}
 
 <nav class="tabs no-print">

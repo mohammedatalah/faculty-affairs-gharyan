@@ -572,3 +572,27 @@ class SyncDeletion(models.Model):
 
     class Meta:
         unique_together = [("model", "key")]
+
+
+class ChangeRequest(models.Model):
+    """A removal asked for on another PC, waiting for the administrative PC."""
+    KIND_CHOICES = [("archive_member", "أرشفة ملف عضو"), ("archive_document", "أرشفة وثيقة")]
+    STATUS_CHOICES = [("pending", "بانتظار الموافقة"), ("approved", "تمت الموافقة"), ("rejected", "مرفوض")]
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+    kind = models.CharField("الطلب", max_length=30, choices=KIND_CHOICES)
+    target_uid = models.CharField(max_length=40)
+    target_label = models.CharField("السجل", max_length=250)
+    member_label = models.CharField("العضو", max_length=250, blank=True)
+    requested_pc = models.CharField("الجهاز", max_length=120)
+    requested_at = models.DateTimeField("وقت الطلب", default=timezone.now)
+    status = models.CharField("الحالة", max_length=20, choices=STATUS_CHOICES, default="pending")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+
+    def target(self):
+        model = Member if self.kind == "archive_member" else Document
+        return model.objects.filter(uid=self.target_uid).first()

@@ -355,3 +355,54 @@ class AutoSyncTests(TestCase):
         self.assertIn("غير موجود", sync.load_config()["auto_error"])
         r = self.client.get("/sync/")
         self.assertContains(r, "ستُعاد المحاولة")
+
+
+@override_settings(DATA_DIR=TMP, MEDIA_ROOT=TMP / "archive", ARCHIVE_DIR=TMP / "archive")
+class AdminPcTests(TestCase):
+    def setUp(self):
+        import shutil
+        from core import sync
+        self.sync = sync
+        self.share = TMP / "share-admin"
+        shutil.rmtree(self.share, ignore_errors=True)
+        self.share.mkdir(parents=True)
+        cfg = sync.load_config()
+        cfg.update(folder=str(self.share), admin_pc_id="", admin_pc_name="")
+        sync.save_config(cfg)
+        self.mem = m.Member.objects.create(full_name="عضو", department=m.Department.objects.first())
+
+    def test_archive_on_other_pc_becomes_request_until_approved(self):
+        self.client.post(f"/members/{self.mem.pk}/archive/")
+        self.mem.refresh_from_db()
+        self.assertFalse(self.mem.is_archived)
+        req = m.ChangeRequest.objects.get()
+        self.assertEqual(req.status, "pending")
+        self.assertEqual(self.client.get("/settings/core/department/1/delete/").status_code, 403)
+        # this PC becomes the administrative one and approves
+        self.sync.claim_admin()
+        self.client.post("/approvals/", {"pk": req.pk, "approve": "1"})
+        self.mem.refresh_from_db()
+        self.assertTrue(self.mem.is_archived)
+        self.assertEqual(m.ChangeRequest.objects.get().status, "approved")
+
+    def test_admin_role_cannot_be_taken_while_held(self):
+        import json
+        (self.share / self.sync.SUBDIR).mkdir(parents=True, exist_ok=True)
+        (self.share / self.sync.SUBDIR / self.sync.ADMIN_FILE).write_text(
+            json.dumps({"pc_id": "other", "pc_name": "جهاز المدير"}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.sync.claim_admin()
+
+    def test_restore_edit_from_other_pc(self):
+        self.sync.claim_admin()
+        self.sync._state.source = "جهاز 2"
+        try:
+            self.mem.phone = "0911111111"
+            self.mem.save()
+        finally:
+            self.sync._state.source = None
+        entry = m.AuditLog.objects.filter(username="مزامنة من جهاز 2", operation="update").get()
+        self.assertContains(self.client.get("/approvals/"), "0911111111")
+        self.client.post(f"/approvals/restore/{entry.pk}/")
+        self.mem.refresh_from_db()
+        self.assertEqual(self.mem.phone, "")

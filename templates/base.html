@@ -23,6 +23,8 @@
       <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6-.3 4.9 1.2 5.5 4.4"/></svg>أعضاء هيئة التدريس</a>
     <a href="{% url 'reports' %}" class="{% if p|slice:':9' == '/reports/' %}active{% endif %}">
       <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</a>
+    <a href="{% url 'approvals' %}" class="{% if p|slice:':11' == '/approvals/' %}active{% endif %}">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>{% if IS_ADMIN_PC %}الموافقات{% else %}طلباتي للإدارة{% endif %}{% if PENDING_REQUESTS %}<span class="badge">{{ PENDING_REQUESTS }}</span>{% endif %}</a>
     <a href="{% url 'sync' %}" class="{% if p|slice:':6' == '/sync/' %}active{% endif %}">
       <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg>مشاركة البيانات</a>
     {% endif %}
@@ -33,7 +35,7 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
     {% endif %}
   </nav>
-  <div class="side-foot">{{ INSTITUTE }}</div>
+  <div class="side-foot">{% if IS_ADMIN_PC and ADMIN_PC_NAME %}<span class="tag verified">الجهاز الإداري</span><br>{% endif %}{{ INSTITUTE }}</div>
 </aside>
 {% endwith %}
 <div class="shell">

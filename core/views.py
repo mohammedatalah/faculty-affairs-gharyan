@@ -212,10 +212,30 @@ def member_edit(request, pk):
 def member_archive(request, pk):
     mem = get_member(request, pk)
     if request.method == "POST":
+        if not mem.is_archived and not _admin_pc():
+            _request_removal(request, "archive_member", mem, str(mem), "")
+            return redirect("member_detail", pk=mem.pk)
         mem.is_archived = not mem.is_archived
         mem.save()
         messages.success(request, "تمت أرشفة الملف" if mem.is_archived else "أُعيد تفعيل الملف")
     return redirect("member_detail", pk=mem.pk)
+
+
+def _admin_pc():
+    from .sync import is_admin_pc
+    return is_admin_pc()
+
+
+def _request_removal(request, kind, obj, label, member_label):
+    """On a non-administrative PC a removal waits for the administrative PC."""
+    from .sync import load_config
+    if m.ChangeRequest.objects.filter(kind=kind, target_uid=str(obj.uid), status="pending").exists():
+        messages.info(request, "يوجد طلب سابق بانتظار موافقة الجهاز الإداري")
+        return
+    m.ChangeRequest.objects.create(kind=kind, target_uid=str(obj.uid), target_label=label[:250],
+                                   member_label=member_label[:250], requested_pc=load_config()["pc_name"])
+    messages.info(request, "أُرسل الطلب إلى الجهاز الإداري، ويبقى السجل كما هو حتى يوافق عليه")
+
 
 
 @data_required
@@ -240,6 +260,8 @@ def member_detail(request, pk):
         "research_count": mem.research.filter(is_peer_reviewed=True, used_for_rank__isnull=True).count(),
         "rank_since": mem.current_rank_since(),
         "today": date.today(),
+        "pending_archive": m.ChangeRequest.objects.filter(kind="archive_member", target_uid=str(mem.uid),
+                                                          status="pending").first(),
         "history": m.AuditLog.objects.filter(
             Q(table_name="member", record_id=str(mem.pk)) |
             Q(record_id__in=[str(d) for d in mem.documents.values_list("id", flat=True)],
@@ -411,6 +433,9 @@ def document_edit(request, pk):
             doc.verified_at = timezone.now()
             doc.save()
             messages.success(request, "تم تحديث حالة التحقق")
+            return redirect("document_edit", pk=doc.pk)
+        elif "archive" in request.POST and not doc.is_archived and not _admin_pc():
+            _request_removal(request, "archive_document", doc, str(doc), str(doc.member))
             return redirect("document_edit", pk=doc.pk)
         elif "archive" in request.POST:
             doc.is_archived = not doc.is_archived
@@ -647,6 +672,17 @@ def sync_page(request):
             sync.save_config(cfg)
             messages.success(request, "تم حفظ الإعدادات")
             return redirect("sync")
+        if "claim_admin" in request.POST or "release_admin" in request.POST:
+            try:
+                if "claim_admin" in request.POST:
+                    sync.claim_admin()
+                    messages.success(request, "أصبح هذا الجهاز هو الجهاز الإداري")
+                else:
+                    sync.release_admin()
+                    messages.success(request, "تخلّى هذا الجهاز عن دور الجهاز الإداري")
+            except (ValueError, OSError) as e:
+                messages.error(request, str(e))
+            return redirect("sync")
         if "sync" in request.POST:
             try:
                 result = sync.sync_now()
@@ -662,3 +698,71 @@ def sync_page(request):
                                          "auto_last_try": datetime.fromisoformat(tried) if tried else None,
                                          "last_sync": datetime.fromisoformat(last) if last else None,
                                          "duplicates": sync.possible_duplicates()})
+
+
+# ------------------------------------------------------------------ administrative PC
+def admin_pc_required(view):
+    @wraps(view)
+    @data_required
+    def wrapper(request, *args, **kwargs):
+        if not _admin_pc():
+            messages.error(request, "هذه الصفحة على الجهاز الإداري فقط")
+            return redirect("dashboard")
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+@data_required
+def approvals(request):
+    is_admin = _admin_pc()
+    if request.method == "POST" and is_admin:
+        req = get_object_or_404(m.ChangeRequest, pk=request.POST.get("pk"), status="pending")
+        if "approve" in request.POST:
+            target = req.target()
+            if target is not None:
+                target.is_archived = True
+                target.save()
+            req.status = "approved"
+            messages.success(request, f"تمت الموافقة: {req.get_kind_display()} — {req.target_label}")
+        else:
+            req.status = "rejected"
+            messages.info(request, f"رُفض الطلب، والسجل باقٍ كما هو: {req.target_label}")
+        req.decided_at = timezone.now()
+        req.save()
+        return redirect("approvals")
+    return render(request, "approvals.html", {
+        "is_admin": is_admin,
+        "pending": m.ChangeRequest.objects.filter(status="pending"),
+        "done": m.ChangeRequest.objects.exclude(status="pending")[:30],
+        "edits": m.AuditLog.objects.filter(username__startswith="مزامنة من ", operation__in=["update", "archive"])
+                 .order_by("-at")[:100] if is_admin else [],
+    })
+
+
+RESTORABLE = {"member": m.Member, "qualification": m.Qualification, "document": m.Document,
+              "contract": m.Contract, "promotion": m.Promotion, "researchoutput": m.ResearchOutput,
+              "action": m.Action}
+
+
+@admin_pc_required
+def restore_edit(request, pk):
+    """Put back the values a change replaced (the restored values then sync to the other PCs)."""
+    entry = get_object_or_404(m.AuditLog, pk=pk, operation__in=["update", "archive"])
+    model = RESTORABLE.get(entry.table_name)
+    obj = model.objects.filter(pk=entry.record_id).first() if model else None
+    if request.method == "POST" and obj is not None:
+        for name, pair in (entry.changes or {}).items():
+            try:
+                field = obj._meta.get_field(name)
+            except Exception:
+                continue
+            old = pair[0] if isinstance(pair, (list, tuple)) else None
+            if field.is_relation:
+                setattr(obj, field.attname, old)
+            else:
+                setattr(obj, field.attname, field.to_python(old) if old is not None else None)
+        obj.save()
+        messages.success(request, f"استُرجعت القيم السابقة: {obj}")
+    elif obj is None:
+        messages.error(request, "السجل لم يعد موجوداً")
+    return redirect("approvals")

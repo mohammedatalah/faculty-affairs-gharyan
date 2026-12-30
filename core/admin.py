@@ -16,7 +16,9 @@ class ManagerAccess:
     has_change_permission = has_add_permission = has_view_permission
 
     def has_delete_permission(self, request, obj=None):
-        return request.user.is_superuser
+        # Deleting is reserved to the administrative PC.
+        from .sync import is_admin_pc
+        return request.user.is_superuser and is_admin_pc()
 
 
 @admin.register(m.User)
@@ -92,3 +94,4 @@ def _action_choices(self, request, default_choices=None):
 
 
 admin.ModelAdmin.get_action_choices = _action_choices
+

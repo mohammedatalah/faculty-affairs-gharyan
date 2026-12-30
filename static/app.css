@@ -34,6 +34,7 @@ small{font-size:12.5px}
 .side-nav a:hover{background:rgba(255,255,255,.08);color:#fff;transform:translateX(-2px)}
 .side-nav a.active{background:#fff;color:var(--green-800);box-shadow:0 4px 14px rgba(0,0,0,.15)}
 .side-nav a.active svg{stroke:var(--gold)}
+.side-nav .badge{margin-inline-start:auto;background:var(--gold);color:#fff;border-radius:20px;font-size:12px;padding:0 8px;line-height:20px}
 .side-foot{margin-top:auto;font-size:12px;color:#9fbcae;text-align:center;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
 .shell{margin-inline-start:var(--side);min-height:100vh;display:flex;flex-direction:column}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 32px;background:linear-gradient(90deg,var(--green-800),var(--green-700));color:#fff;border-bottom:3px solid var(--gold);position:sticky;top:0;z-index:5;box-shadow:0 2px 12px rgba(20,63,48,.18)}

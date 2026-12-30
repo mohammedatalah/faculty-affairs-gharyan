@@ -39,9 +39,11 @@ def log(operation, obj=None, changes=None, user=None, table="", record_id="", la
     user = user if user is not None else get_current_user()
     if user is not None and not getattr(user, "is_authenticated", False):
         user = None
+    from .sync import current_source
+    source = current_source()
     m.AuditLog.objects.create(
-        user=user,
-        username=getattr(user, "username", "") if user else "",
+        user=None if source else user,
+        username=f"مزامنة من {source}" if source else (getattr(user, "username", "") if user else ""),
         operation=operation,
         table_name=obj._meta.model_name if obj is not None else table,
         record_id=str(obj.pk) if obj is not None else str(record_id),

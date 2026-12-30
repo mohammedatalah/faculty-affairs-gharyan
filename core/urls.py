@@ -25,6 +25,8 @@ urlpatterns = [
     path("reports/", v.reports, name="reports"),
     path("reports/<str:kind>/", v.reports, name="report"),
     path("sync/", v.sync_page, name="sync"),
+    path("approvals/", v.approvals, name="approvals"),
+    path("approvals/restore/<int:pk>/", v.restore_edit, name="restore_edit"),
     path("backup/", v.backup, name="backup"),
     path("backup/<str:name>", v.backup_download, name="backup_download"),
 ]

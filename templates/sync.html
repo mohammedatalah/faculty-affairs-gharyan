@@ -22,6 +22,20 @@
 </div>
 </div>
 
+<div class="card">
+  <h2>الجهاز الإداري</h2>
+  <p class="muted">جهاز واحد يوافق على الأرشفة والحذف التي تُطلب من الأجهزة الأخرى، ويستطيع استرجاع أي تعديل خاطئ. لا يمكن لجهاز آخر أخذ هذا الدور إلا إذا تخلّى عنه الجهاز الإداري من جهازه.</p>
+  {% if cfg.admin_pc_id %}
+    <p>الجهاز الإداري الحالي: <b>{{ cfg.admin_pc_name }}</b>{% if IS_ADMIN_PC %} (هذا الجهاز){% endif %}</p>
+    {% if IS_ADMIN_PC %}<form method="post" onsubmit="return confirm('التخلي عن دور الجهاز الإداري؟')">{% csrf_token %}<button class="btn" name="release_admin">التخلي عن الدور</button></form>{% endif %}
+  {% elif cfg.folder %}
+    <p class="note">لم يُحدَّد جهاز إداري بعد. اضغط الزر على جهاز المسؤول فقط.</p>
+    <form method="post" onsubmit="return confirm('جعل هذا الجهاز هو الجهاز الإداري؟')">{% csrf_token %}<button class="btn primary" name="claim_admin">اجعل هذا الجهاز هو الجهاز الإداري</button></form>
+  {% else %}
+    <p class="muted">حدّد مجلد المشاركة أولاً.</p>
+  {% endif %}
+</div>
+
 {% if result %}
 <div class="card">
   <h2>نتيجة المزامنة</h2>

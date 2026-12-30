@@ -53,8 +53,10 @@ DATA = {
     "researchoutput": m.ResearchOutput,
     "document": m.Document,
     "documentversion": m.DocumentVersion,
+    "changerequest": m.ChangeRequest,
 }
 SKIP = {"id", "uid", "updated_at", "created_at", "uploaded_at", "verified_at", "file"}
+ADMIN_FILE = "admin.json"
 LABEL = {m.Department: "department", m.AcademicRank: "academicrank", m.DocumentType: "documenttype",
          m.AlertRule: "alertrule", m.PromotionRule: "promotionrule"}
 LABEL.update({model: name for name, model in DATA.items()})
@@ -381,14 +383,17 @@ def _sync_now():
             report.problems.append(f"الجهاز «{name}» يعمل بإصدار مختلف من المنظومة. ثبّت نفس الإصدار على كل الأجهزة ثم أعد المزامنة.")
             continue
         _state.importing = True
+        _state.source = name
         try:
             with transaction.atomic():
                 _import_snapshot(snap, folder, report)
         finally:
             _state.importing = False
+            _state.source = None
         when = _when(snap.get("exported_at", "")) if snap.get("exported_at") else None
         report.sources.append(f"{name} ({timezone.localtime(when):%Y-%m-%d %H:%M})" if when else name)
     report.files_written = export_to(folder, cfg)
+    cfg.update(read_admin(folder))
     cfg["last_sync"] = timezone.now().isoformat()
     cfg["auto_error"] = ""
     save_config(cfg)
@@ -423,3 +428,55 @@ def start_auto_sync(minutes=AUTO_MINUTES):
             auto_sync_once()
             time.sleep(minutes * 60)
     threading.Thread(target=loop, name="auto-sync", daemon=True).start()
+
+
+# ------------------------------------------------------------------ administrative PC
+def current_source():
+    """Name of the PC whose changes are being imported right now (for the audit log)."""
+    return getattr(_state, "source", None)
+
+
+def read_admin(folder):
+    try:
+        info = json.loads((Path(folder) / SUBDIR / ADMIN_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        info = {}
+    return {"admin_pc_id": info.get("pc_id", ""), "admin_pc_name": info.get("pc_name", "")}
+
+
+def is_admin_pc(cfg=None):
+    """The PC that approves removals. A PC used alone (no shared folder) decides for itself."""
+    cfg = cfg or load_config()
+    if not cfg.get("folder"):
+        return True
+    return bool(cfg.get("admin_pc_id")) and cfg.get("admin_pc_id") == cfg["pc_id"]
+
+
+def claim_admin():
+    """Make this PC the administrative one. Only possible while no other PC holds the role."""
+    cfg = load_config()
+    folder = cfg.get("folder")
+    if not folder or not Path(folder).is_dir():
+        raise ValueError("مجلد المشاركة غير متاح الآن")
+    current = read_admin(folder)
+    if current["admin_pc_id"] and current["admin_pc_id"] != cfg["pc_id"]:
+        raise ValueError(f"الجهاز الإداري هو «{current['admin_pc_name']}». يجب أن يتخلى عن الدور من جهازه أولاً.")
+    base = Path(folder) / SUBDIR
+    base.mkdir(parents=True, exist_ok=True)
+    (base / ADMIN_FILE).write_text(json.dumps({"pc_id": cfg["pc_id"], "pc_name": cfg["pc_name"],
+                                               "since": timezone.now().isoformat()}, ensure_ascii=False),
+                                   encoding="utf-8")
+    cfg.update(read_admin(folder))
+    save_config(cfg)
+
+
+def release_admin():
+    cfg = load_config()
+    if not is_admin_pc(cfg) or not cfg.get("folder"):
+        raise ValueError("هذا الجهاز ليس الجهاز الإداري")
+    try:
+        (Path(cfg["folder"]) / SUBDIR / ADMIN_FILE).unlink()
+    except FileNotFoundError:
+        pass
+    cfg["admin_pc_id"] = cfg["admin_pc_name"] = ""
+    save_config(cfg)

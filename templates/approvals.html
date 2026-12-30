@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load ui %}
+{% block content %}
+<h1>{% if is_admin %}الموافقات{% else %}طلبات الحذف والأرشفة{% endif %}</h1>
+{% if not is_admin %}<div class="msg info">الجهاز الإداري{% if ADMIN_PC_NAME %} «{{ ADMIN_PC_NAME }}»{% endif %} هو من يوافق على الأرشفة والحذف. يبقى السجل كما هو على كل الأجهزة حتى يوافق.{% if not ADMIN_PC_NAME %} لم يُحدَّد جهاز إداري بعد: حدّده من صفحة «مشاركة البيانات».{% endif %}</div>{% endif %}
+
+<div class="card">
+  <h2>بانتظار الموافقة <small class="muted">({{ pending|length }})</small></h2>
+  <table><tr><th>الطلب</th><th>السجل</th><th>العضو</th><th>من جهاز</th><th>الوقت</th>{% if is_admin %}<th></th>{% endif %}</tr>
+  {% for r in pending %}<tr><td>{{ r.get_kind_display }}</td><td>{{ r.target_label }}</td><td>{{ r.member_label }}</td><td>{{ r.requested_pc }}</td><td>{{ r.requested_at|date:"Y-m-d H:i" }}</td>
+  {% if is_admin %}<td><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ r.pk }}"><button class="btn primary sm" name="approve">موافقة</button> <button class="btn sm" name="reject">رفض</button></form></td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="6" class="muted">لا توجد طلبات.</td></tr>{% endfor %}</table>
+</div>
+
+{% if is_admin %}
+<div class="card">
+  <h2>تعديلات وصلت من الأجهزة الأخرى</h2>
+  <p class="muted small">إذا كان أحد التعديلات خاطئاً، اضغط «استرجاع» لإعادة القيم السابقة، وتصل للأجهزة الأخرى في المزامنة التالية.</p>
+  <table><tr><th>الوقت</th><th>المصدر</th><th>السجل</th><th>التغييرات</th><th></th></tr>
+  {% for h in edits %}<tr><td>{{ h.at|date:"Y-m-d H:i" }}</td><td>{{ h.username }}</td><td>{{ h.record_label }}</td><td class="changes">{{ h.changes|changes }}</td>
+  <td><form method="post" action="{% url 'restore_edit' h.pk %}" class="inline" onsubmit="return confirm('استرجاع القيم السابقة؟')">{% csrf_token %}<button class="btn sm">استرجاع</button></form></td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">لا توجد تعديلات من أجهزة أخرى بعد.</td></tr>{% endfor %}</table>
+</div>
+{% endif %}
+
+{% if done %}
+<div class="card"><h2>طلبات سابقة</h2>
+<table><tr><th>الطلب</th><th>السجل</th><th>من جهاز</th><th>القرار</th><th>وقت القرار</th></tr>
+{% for r in done %}<tr><td>{{ r.get_kind_display }}</td><td>{{ r.target_label }}</td><td>{{ r.requested_pc }}</td><td><span class="tag {% if r.status == 'approved' %}verified{% else %}rejected{% endif %}">{{ r.get_status_display }}</span></td><td>{{ r.decided_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}
