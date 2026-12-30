@@ -1,5 +1,6 @@
 """Data model, following the agreed design document (v1)."""
 import hashlib
+import uuid
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.utils import timezone
 
 # ---------------------------------------------------------------- lookups
 class Department(models.Model):
+    updated_at = models.DateTimeField(auto_now=True)
     name = models.CharField("اسم القسم", max_length=120, unique=True)
     code = models.CharField("الرمز", max_length=20, blank=True)
     is_active = models.BooleanField("فعّال", default=True)
@@ -24,6 +26,7 @@ class Department(models.Model):
 
 
 class AcademicRank(models.Model):
+    updated_at = models.DateTimeField(auto_now=True)
     name = models.CharField("الدرجة العلمية", max_length=60, unique=True)
     job_grade = models.PositiveSmallIntegerField("الدرجة الوظيفية")
     sort_order = models.PositiveSmallIntegerField("الترتيب", default=0)
@@ -62,6 +65,7 @@ RESEARCH_EXCLUDED_TARGET_RANKS = ["معيد", "محاضر مساعد"]
 
 
 class PromotionRule(models.Model):
+    updated_at = models.DateTimeField(auto_now=True)
     from_rank = models.ForeignKey(AcademicRank, models.PROTECT, related_name="+", verbose_name="من درجة")
     to_rank = models.ForeignKey(AcademicRank, models.PROTECT, related_name="+", verbose_name="إلى درجة")
     qualification = models.CharField("المؤهل", max_length=20, choices=QUALIFICATION_CHOICES)
@@ -98,6 +102,7 @@ CONDITION_CHOICES = [
 
 
 class DocumentType(models.Model):
+    updated_at = models.DateTimeField(auto_now=True)
     category = models.CharField("التصنيف", max_length=80)
     name = models.CharField("نوع الوثيقة", max_length=160)
     scope = models.CharField("الملف", max_length=20, choices=DOC_SCOPE_CHOICES, default="member")
@@ -123,6 +128,7 @@ class AlertRule(models.Model):
         ("promotion_review", "مراجعة ترقية"),
         ("action_due", "موعد إجراء"),
     ]
+    updated_at = models.DateTimeField(auto_now=True)
     rule_type = models.CharField("نوع التنبيه", max_length=30, choices=RULE_TYPES, unique=True)
     days_before = models.CharField("قبل الموعد بـ (أيام، مفصولة بفواصل)", max_length=60, default="90,60,30")
     source_regulation = models.CharField("المرجع", max_length=200, blank=True)
@@ -186,6 +192,7 @@ class Member(models.Model):
     ]
     GENDER_CHOICES = [("m", "ذكر"), ("f", "أنثى")]
 
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
     internal_code = models.CharField("الرمز الداخلي", max_length=20, unique=True, editable=False)
     employee_no = models.CharField("رقم المنظومة", max_length=40, blank=True)
     paper_file_no = models.CharField("رقم الملف الورقي", max_length=40, blank=True)
@@ -295,6 +302,8 @@ class Member(models.Model):
 
 
 class Qualification(models.Model):
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="qualifications")
     degree = models.CharField("المؤهل", max_length=20, choices=QUALIFICATION_CHOICES)
     field = models.CharField("التخصص", max_length=160, blank=True)
@@ -324,6 +333,8 @@ def archive_path(instance, filename):
 class Document(models.Model):
     VERIFY_CHOICES = [("pending", "غير محققة"), ("verified", "محققة"), ("rejected", "مرفوضة")]
 
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="documents", verbose_name="العضو")
     document_type = models.ForeignKey(DocumentType, models.PROTECT, verbose_name="نوع الوثيقة")
     title = models.CharField("العنوان / الوصف", max_length=200, blank=True)
@@ -358,6 +369,8 @@ class Document(models.Model):
 
 
 class DocumentVersion(models.Model):
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     document = models.ForeignKey(Document, models.CASCADE, related_name="versions")
     version_no = models.PositiveSmallIntegerField("رقم النسخة")
     file = models.FileField("الملف", upload_to=archive_path)
@@ -387,6 +400,8 @@ class Contract(models.Model):
     TYPE_CHOICES = [("contract", "تعاقد"), ("appointment", "تعيين")]
     STATUS_CHOICES = [("active", "ساري"), ("expired", "منتهٍ"), ("renewed", "مجدد"), ("cancelled", "ملغى")]
 
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="contracts", verbose_name="العضو")
     contract_type = models.CharField("نوع العقد", max_length=20, choices=TYPE_CHOICES, default="contract")
     start_date = models.DateField("تاريخ البداية", null=True, blank=True)
@@ -421,6 +436,8 @@ class Promotion(models.Model):
         ("approved", "معتمد"),
         ("rejected", "مرفوض"),
     ]
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="promotions", verbose_name="العضو")
     from_rank = models.ForeignKey(AcademicRank, models.PROTECT, related_name="+", verbose_name="من درجة")
     to_rank = models.ForeignKey(AcademicRank, models.PROTECT, related_name="+", verbose_name="إلى درجة")
@@ -455,6 +472,8 @@ class Promotion(models.Model):
 
 
 class ResearchOutput(models.Model):
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="research", verbose_name="العضو")
     title = models.CharField("عنوان البحث", max_length=300)
     journal = models.CharField("المجلة / المؤتمر", max_length=200, blank=True)
@@ -490,6 +509,8 @@ class Action(models.Model):
     STATUS_CHOICES = [("open", "مفتوح"), ("in_progress", "قيد الإجراء"),
                       ("closed", "مغلق"), ("cancelled", "ملغى")]
 
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # same record on every PC
+    updated_at = models.DateTimeField(auto_now=True)
     member = models.ForeignKey(Member, models.CASCADE, related_name="actions", verbose_name="العضو")
     action_type = models.CharField("نوع الإجراء", max_length=20, choices=TYPE_CHOICES)
     start_date = models.DateField("تاريخ البداية", null=True, blank=True)
@@ -541,3 +562,13 @@ class AuditLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("سجل العمليات للإضافة فقط")
+
+
+class SyncDeletion(models.Model):
+    """A record deleted on this PC, so the deletion reaches the other PCs too."""
+    model = models.CharField(max_length=60)
+    key = models.CharField(max_length=200)
+    deleted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("model", "key")]

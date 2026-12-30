@@ -1,6 +1,7 @@
 """Append-only audit trail of every change, login and download."""
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.db.models.signals import post_delete, post_save, pre_save
@@ -12,13 +13,13 @@ from . import models as m
 TRACKED = (m.Member, m.Qualification, m.Document, m.DocumentVersion, m.Contract, m.Promotion,
            m.ResearchOutput, m.Action, m.Department, m.AcademicRank, m.PromotionRule,
            m.DocumentType, m.AlertRule, m.User)
-SKIP_FIELDS = {"password", "last_login", "updated_at", "created_at"}
+SKIP_FIELDS = {"password", "last_login", "updated_at", "created_at", "uid"}
 
 
 def _plain(v):
     if isinstance(v, (date, datetime)):
         return v.isoformat()
-    if isinstance(v, Decimal):
+    if isinstance(v, (Decimal, UUID)):
         return str(v)
     if hasattr(v, "name") and hasattr(v, "url"):  # FieldFile
         return v.name

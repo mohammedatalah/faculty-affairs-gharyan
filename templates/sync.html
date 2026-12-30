@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>مشاركة البيانات بين الأجهزة</h1>
+<div class="cols">
+<div class="card">
+  <h2>مزامنة الآن</h2>
+  <p class="muted">تقرأ المنظومة ما أدخلته الأجهزة الأخرى من مجلد المشاركة وتضيفه هنا، ثم تكتب بيانات هذا الجهاز وملفاته المرفوعة في المجلد نفسه. لا يُحذف شيء مما أدخلته على أي جهاز، وإذا عُدّل نفس السجل على جهازين يُعتمد التعديل الأحدث.</p>
+  <p>آخر مزامنة: <b>{% if last_sync %}{{ last_sync|date:"Y-m-d H:i" }}{% else %}لم تتم بعد{% endif %}</b></p>
+  <form method="post">{% csrf_token %}<button class="btn primary wide" name="sync" {% if not cfg.folder %}disabled{% endif %}>مزامنة الآن</button></form>
+  {% if not cfg.folder %}<p class="note">حدّد مجلد المشاركة أولاً.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>الإعدادات</h2>
+  <form method="post" class="grid-form">{% csrf_token %}
+    <div class="field"><label>اسم هذا الجهاز</label><input class="input" name="pc_name" value="{{ cfg.pc_name }}"></div>
+    <div class="field"><label>مجلد المشاركة</label><input class="input" name="folder" value="{{ cfg.folder }}" placeholder="مثال: E:\ أو \\PC1\مشاركة" dir="ltr"></div>
+    <div class="actions"><button class="btn" name="save">حفظ</button></div>
+  </form>
+  <p class="muted small">مجلد مشترك على الشبكة المحلية بين الأجهزة الثلاثة، أو فلاشة تنقلها من جهاز لآخر وتضغط «مزامنة الآن» على كل جهاز. لتصل كل التعديلات لكل الأجهزة، زامِن كل جهاز مرة، ثم مرة ثانية على الجهاز الأول.</p>
+</div>
+</div>
+
+{% if result %}
+<div class="card">
+  <h2>نتيجة المزامنة</h2>
+  <ul>
+    <li>الأجهزة التي قُرئت بياناتها: {% for s in result.sources %}{{ s }}{% if not forloop.last %}، {% endif %}{% empty %}لا يوجد بعد (هذا أول جهاز يكتب في المجلد){% endfor %}</li>
+    <li>سجلات جديدة: {{ result.created }} · سجلات حُدّثت: {{ result.updated }} · سجلات حُذفت: {{ result.deleted }} · ملفات جديدة: {{ result.files }}</li>
+    <li>ملفات كُتبت في مجلد المشاركة: {{ result.files_written }}</li>
+  </ul>
+  {% if result.renumbered %}<div class="msg warning">تغيّر الرمز الداخلي لهذه السجلات لأن رمزها مستخدم لعضو آخر: {{ result.renumbered|join:"، " }}</div>{% endif %}
+  {% if result.skipped %}<div class="msg warning">لم تُضف هذه السجلات لنقص بيانات مرتبطة بها: {{ result.skipped|join:"، " }}</div>{% endif %}
+  {% for p in result.problems %}<div class="msg error">{{ p }}</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if duplicates %}
+<div class="card">
+  <h2>أسماء مكررة <small class="muted">ربما أُدخل نفس العضو على جهازين</small></h2>
+  <table><tr><th>الاسم</th><th>الملفات</th></tr>
+  {% for g in duplicates %}<tr><td>{{ g.0.full_name }}</td><td>{% for x in g %}<a href="{% url 'member_detail' x.pk %}">{{ x.internal_code }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</table>
+  <p class="muted small">راجع الملفين، وانقل الوثائق الناقصة للملف الصحيح ثم أرشف الملف الزائد.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -7,4 +7,4 @@ class CoreConfig(AppConfig):
     verbose_name = "شؤون أعضاء هيئة التدريس"
 
     def ready(self):
-        from . import audit  # noqa: F401
+        from . import audit, sync  # noqa: F401

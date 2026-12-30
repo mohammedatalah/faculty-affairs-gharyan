@@ -180,13 +180,20 @@ class FlowTests(TestCase):
         self.assertEqual(mem.contracts.count(), 1)
         self.assertEqual(mem.qualifications.get().award_year, 2020)
 
-    def test_first_run(self):
+    def test_opens_without_sign_in(self):
         m.User.objects.all().delete()
         self.client.logout()
-        self.assertRedirects(self.client.get("/login/"), "/setup/")
-        self.client.post("/setup/", {"username": "mgr", "first_name": "م", "last_name": "ك",
-                                     "password1": "Strong-pass-123", "password2": "Strong-pass-123"})
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(m.User.objects.get().role, "manager")
+        self.assertEqual(self.client.get("/settings/").status_code, 200)
+        self.assertRedirects(self.client.get("/login/"), "/")
+
+    def test_existing_manager_is_used(self):
+        self.client.logout()
+        self.client.get("/")
+        self.assertEqual(int(self.client.session["_auth_user_id"]),
+                         m.User.objects.filter(role="manager").order_by("-is_superuser", "pk").first().pk)
 
 
 @override_settings(MEDIA_ROOT=TMP / "archive", ARCHIVE_DIR=TMP / "archive", BACKUP_DIR=TMP / "backups",
@@ -304,3 +311,34 @@ class ContractFileTests(TestCase):
         c = m.Contract.objects.get(member=mem)
         self.assertEqual(c.documents.count(), 1)
         self.assertEqual(c.documents.first().versions.count(), 1)
+
+
+@override_settings(MEDIA_ROOT=TMP / "archive", ARCHIVE_DIR=TMP / "archive", DATA_DIR=TMP)
+class SyncTests(TestCase):
+    def test_records_from_another_pc_are_merged(self):
+        import json, shutil, uuid as _uuid
+        from core import sync
+        share = TMP / "share"
+        shutil.rmtree(share, ignore_errors=True)
+        share.mkdir(parents=True)
+        cfg = sync.load_config()
+        cfg["folder"] = str(share)
+        sync.save_config(cfg)
+        dep = m.Department.objects.first()
+        mine = m.Member.objects.create(full_name="عضو هنا", department=dep)
+        # what another PC would write: one member with the same code, different person
+        snap = sync.build_snapshot(cfg)
+        row = dict(snap["tables"]["member"][0])
+        row["key"] = str(_uuid.uuid4())
+        row["fields"] = dict(row["fields"], full_name="عضو من جهاز آخر")
+        snap["tables"] = {"member": [row]}
+        snap["pc_id"], snap["pc_name"] = "other", "جهاز 2"
+        (share / sync.SUBDIR).mkdir()
+        (share / sync.SUBDIR / "data-other.json").write_text(json.dumps(snap), encoding="utf-8")
+        result = sync.sync_now()
+        self.assertEqual(result["created"], 1)
+        other = m.Member.objects.get(full_name="عضو من جهاز آخر")
+        self.assertNotEqual(other.internal_code, mine.internal_code)
+        self.assertTrue((share / sync.SUBDIR / f"data-{cfg['pc_id']}.json").exists())
+        # running again changes nothing
+        self.assertEqual(sync.sync_now()["created"], 0)

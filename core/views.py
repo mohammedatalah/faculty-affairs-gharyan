@@ -66,14 +66,8 @@ def get_member(request, pk):
     return get_object_or_404(visible_members(request.user), pk=pk)
 
 
-class LoginView(auth_views.LoginView):
-    template_name = "login.html"
-    authentication_form = f.LoginForm
-
-    def dispatch(self, request, *args, **kwargs):
-        if not m.User.objects.exists():
-            return redirect("first_run")
-        return super().dispatch(request, *args, **kwargs)
+def to_dashboard(request):
+    return redirect("dashboard")
 
 
 # ------------------------------------------------------------------ alerts
@@ -640,25 +634,29 @@ def import_template(request):
     return resp
 
 
-# ------------------------------------------------------------------ first run
-def first_run(request):
-    """Create the office manager account the first time the system starts."""
-    if m.User.objects.exists():
-        return redirect("login")
-    from django.contrib.auth.forms import UserCreationForm
-
-    class SetupForm(f.StyledMixin, UserCreationForm):
-        class Meta(UserCreationForm.Meta):
-            model = m.User
-            fields = ("username", "first_name", "last_name")
-
-    form = SetupForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save(commit=False)
-        user.role = "manager"
-        user.is_staff = True
-        user.save()
-        messages.success(request, "تم إنشاء حساب مدير المكتب. سجّل الدخول الآن.")
-        return redirect("login")
-    return render(request, "form.html", {"form": form, "title": "الإعداد الأول: حساب مدير المكتب",
-                                         "setup": True})
+# ------------------------------------------------------------------ sharing between PCs
+@data_required
+def sync_page(request):
+    from . import sync
+    cfg = sync.load_config()
+    result = None
+    if request.method == "POST" and request.user.can_edit:
+        if "save" in request.POST:
+            cfg["folder"] = request.POST.get("folder", "").strip().strip('"')
+            cfg["pc_name"] = request.POST.get("pc_name", "").strip() or cfg["pc_name"]
+            sync.save_config(cfg)
+            messages.success(request, "تم حفظ الإعدادات")
+            return redirect("sync")
+        if "sync" in request.POST:
+            try:
+                result = sync.sync_now()
+                cfg = sync.load_config()
+                messages.success(request, "تمت المزامنة")
+            except ValueError as e:
+                messages.error(request, str(e))
+            except OSError as e:
+                messages.error(request, f"تعذر الوصول إلى مجلد المشاركة: {e}")
+    last = cfg.get("last_sync")
+    return render(request, "sync.html", {"cfg": cfg, "result": result,
+                                         "last_sync": datetime.fromisoformat(last) if last else None,
+                                         "duplicates": sync.possible_duplicates()})

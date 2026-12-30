@@ -1,12 +1,12 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views as v
 
 urlpatterns = [
-    path("setup/", v.first_run, name="first_run"),
-    path("login/", v.LoginView.as_view(), name="login"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    # No sign-in: these old addresses just open the dashboard.
+    path("setup/", v.to_dashboard, name="first_run"),
+    path("login/", v.to_dashboard, name="login"),
+    path("logout/", v.to_dashboard, name="logout"),
     path("", v.dashboard, name="dashboard"),
     path("members/", v.member_list, name="member_list"),
     path("members/new/", v.member_create, name="member_create"),
@@ -24,6 +24,7 @@ urlpatterns = [
     path("promotions/<int:pk>/", v.promotion_detail, name="promotion_detail"),
     path("reports/", v.reports, name="reports"),
     path("reports/<str:kind>/", v.reports, name="report"),
+    path("sync/", v.sync_page, name="sync"),
     path("backup/", v.backup, name="backup"),
     path("backup/<str:name>", v.backup_download, name="backup_download"),
 ]
