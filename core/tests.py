@@ -342,3 +342,16 @@ class SyncTests(TestCase):
         self.assertTrue((share / sync.SUBDIR / f"data-{cfg['pc_id']}.json").exists())
         # running again changes nothing
         self.assertEqual(sync.sync_now()["created"], 0)
+
+
+@override_settings(DATA_DIR=TMP)
+class AutoSyncTests(TestCase):
+    def test_missing_folder_is_noted_not_raised(self):
+        from core import sync
+        cfg = sync.load_config()
+        cfg["folder"] = str(TMP / "no-such-shared-pc")
+        sync.save_config(cfg)
+        sync.auto_sync_once()
+        self.assertIn("غير موجود", sync.load_config()["auto_error"])
+        r = self.client.get("/sync/")
+        self.assertContains(r, "ستُعاد المحاولة")

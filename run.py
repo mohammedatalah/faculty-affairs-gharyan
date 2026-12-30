@@ -1,7 +1,8 @@
 """Start the faculty affairs system on this PC and open it in the browser.
 
 Runs fully offline. Data lives in %PROGRAMDATA%\\FacultyAffairs\\data on Windows.
-Set FACULTY_HOST=0.0.0.0 to let other PCs on the institute network open it later.
+The system has no sign-in, so it only listens on this PC (127.0.0.1).
+PCs share data through the «مشاركة البيانات» page (synced automatically every few minutes).
 """
 import os
 import socket
@@ -56,6 +57,8 @@ def main():
     print("=" * 60)
     if "--no-browser" not in sys.argv:
         threading.Thread(target=open_browser_later, daemon=True).start()
+    from core.sync import start_auto_sync
+    start_auto_sync()
     serve(application, host=HOST, port=PORT, threads=8, _quiet=True)
 
 

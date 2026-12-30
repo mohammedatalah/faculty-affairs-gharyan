@@ -15,6 +15,7 @@ import re
 import shutil
 import socket
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -59,6 +60,8 @@ LABEL = {m.Department: "department", m.AcademicRank: "academicrank", m.DocumentT
 LABEL.update({model: name for name, model in DATA.items()})
 
 _state = threading.local()
+_lock = threading.Lock()  # one sync at a time (automatic or button)
+AUTO_MINUTES = 5
 
 
 # ------------------------------------------------------------------ configuration
@@ -351,6 +354,11 @@ def possible_duplicates():
 
 def sync_now():
     """Read the other PCs' copies, then write this PC's copy. Returns a report dict."""
+    with _lock:
+        return _sync_now()
+
+
+def _sync_now():
     cfg = load_config()
     folder = cfg.get("folder", "").strip()
     report = Report()
@@ -382,5 +390,36 @@ def sync_now():
         report.sources.append(f"{name} ({timezone.localtime(when):%Y-%m-%d %H:%M})" if when else name)
     report.files_written = export_to(folder, cfg)
     cfg["last_sync"] = timezone.now().isoformat()
+    cfg["auto_error"] = ""
     save_config(cfg)
     return report.as_dict()
+
+
+def auto_sync_once():
+    """One automatic run. Never raises: a missing folder (shared PC switched off,
+    USB stick unplugged) is just noted and retried next time."""
+    from django.db import connection
+    cfg = load_config()
+    if not cfg.get("folder"):
+        return
+    if _lock.locked():
+        return
+    try:
+        sync_now()
+        cfg = load_config()
+        cfg["auto_error"] = ""
+    except Exception as e:  # noqa: BLE001 - keep the loop alive whatever happens
+        cfg = load_config()
+        cfg["auto_error"] = str(e)
+    cfg["auto_last_try"] = timezone.now().isoformat()
+    save_config(cfg)
+    connection.close()
+
+
+def start_auto_sync(minutes=AUTO_MINUTES):
+    def loop():
+        time.sleep(20)  # let the server start first
+        while True:
+            auto_sync_once()
+            time.sleep(minutes * 60)
+    threading.Thread(target=loop, name="auto-sync", daemon=True).start()

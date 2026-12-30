@@ -6,6 +6,8 @@
   <h2>مزامنة الآن</h2>
   <p class="muted">تقرأ المنظومة ما أدخلته الأجهزة الأخرى من مجلد المشاركة وتضيفه هنا، ثم تكتب بيانات هذا الجهاز وملفاته المرفوعة في المجلد نفسه. لا يُحذف شيء مما أدخلته على أي جهاز، وإذا عُدّل نفس السجل على جهازين يُعتمد التعديل الأحدث.</p>
   <p>آخر مزامنة: <b>{% if last_sync %}{{ last_sync|date:"Y-m-d H:i" }}{% else %}لم تتم بعد{% endif %}</b></p>
+  {% if cfg.folder %}<p class="muted small">تتم المزامنة تلقائياً كل {{ auto_minutes }} دقائق ما دامت المنظومة مفتوحة. الزر للمزامنة فوراً.</p>{% endif %}
+  {% if cfg.auto_error %}<div class="msg warning">تعذرت آخر مزامنة تلقائية{% if auto_last_try %} ({{ auto_last_try|date:"H:i" }}){% endif %}: {{ cfg.auto_error }}. ستُعاد المحاولة تلقائياً، ويمكنك متابعة العمل عادي.</div>{% endif %}
   <form method="post">{% csrf_token %}<button class="btn primary wide" name="sync" {% if not cfg.folder %}disabled{% endif %}>مزامنة الآن</button></form>
   {% if not cfg.folder %}<p class="note">حدّد مجلد المشاركة أولاً.</p>{% endif %}
 </div>

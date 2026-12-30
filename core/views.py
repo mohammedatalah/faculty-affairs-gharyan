@@ -657,6 +657,8 @@ def sync_page(request):
             except OSError as e:
                 messages.error(request, f"تعذر الوصول إلى مجلد المشاركة: {e}")
     last = cfg.get("last_sync")
-    return render(request, "sync.html", {"cfg": cfg, "result": result,
+    tried = cfg.get("auto_last_try")
+    return render(request, "sync.html", {"cfg": cfg, "result": result, "auto_minutes": sync.AUTO_MINUTES,
+                                         "auto_last_try": datetime.fromisoformat(tried) if tried else None,
                                          "last_sync": datetime.fromisoformat(last) if last else None,
                                          "duplicates": sync.possible_duplicates()})
