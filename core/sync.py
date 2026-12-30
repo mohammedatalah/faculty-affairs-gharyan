@@ -17,7 +17,7 @@ import socket
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
 
 from django.conf import settings
@@ -230,7 +230,7 @@ def _find(label, key):
 def _when(text):
     dt = parse_datetime(text)
     if dt is not None and timezone.is_naive(dt):
-        dt = timezone.make_aware(dt, timezone.utc)
+        dt = timezone.make_aware(dt, dt_timezone.utc)
     return dt
 
 
@@ -261,6 +261,8 @@ def _next_code(extra_codes):
 
 def _import_snapshot(snap, folder, report):
     files_dir = Path(folder) / SUBDIR / "files"
+    admin_id = read_admin(folder)["admin_pc_id"]
+    from_admin = bool(admin_id) and snap.get("pc_id") == admin_id
     tables = snap.get("tables", {})
     incoming_codes = [r["fields"].get("internal_code", "") for r in tables.get("member", [])]
 
@@ -278,10 +280,22 @@ def _import_snapshot(snap, folder, report):
                 obj = model(uid=row["key"]) if label in DATA else model()
             elif obj.updated_at >= when:
                 continue
+            was_archived = getattr(obj, "is_archived", None)
+            local_stamp = None if is_new else obj.updated_at
             if not _apply_fields(obj, row["fields"], report, label):
                 report.skipped.append(f"{model._meta.verbose_name}: {row['fields'].get('full_name') or row['fields'].get('title') or row['fields'].get('name') or ''}")
                 continue
             stamp = when
+            # Archiving is a removal: only the administrative PC may do it.
+            # When such a change is refused, keep the old timestamp so the administrative
+            # PC's own copy of the same change still wins when it is read.
+            refused = False
+            if was_archived is False and getattr(obj, "is_archived", False) and not from_admin:
+                obj.is_archived, refused = False, True
+            if label == "changerequest" and not from_admin and obj.status != "pending":
+                obj.status, obj.decided_at, refused = "pending", None, True  # decisions: admin PC only
+            if refused:
+                stamp = local_stamp or datetime(2000, 1, 1, tzinfo=dt_timezone.utc)
             if label == "member":
                 clash = m.Member.objects.filter(internal_code=obj.internal_code).exclude(uid=obj.uid)
                 if clash.exists() or not obj.internal_code:
@@ -310,7 +324,7 @@ def _import_snapshot(snap, folder, report):
         if obj.renews_id != (target.pk if target else None) and obj.updated_at <= _when(row["updated_at"]):
             m.Contract.objects.filter(pk=obj.pk).update(renews=target)
 
-    for d in snap.get("deletions", []):
+    for d in (snap.get("deletions", []) if from_admin else []):
         label = d["model"]
         if label not in REF and label not in DATA:
             continue
@@ -395,6 +409,7 @@ def _sync_now():
     report.files_written = export_to(folder, cfg)
     cfg.update(read_admin(folder))
     cfg["last_sync"] = timezone.now().isoformat()
+    cfg["ever_shared"] = True
     cfg["auto_error"] = ""
     save_config(cfg)
     return report.as_dict()
@@ -448,7 +463,8 @@ def is_admin_pc(cfg=None):
     """The PC that approves removals. A PC used alone (no shared folder) decides for itself."""
     cfg = cfg or load_config()
     if not cfg.get("folder"):
-        return True
+        # A PC used alone decides for itself, but not one that has already shared data.
+        return not cfg.get("ever_shared")
     return bool(cfg.get("admin_pc_id")) and cfg.get("admin_pc_id") == cfg["pc_id"]
 
 
@@ -463,10 +479,20 @@ def claim_admin():
         raise ValueError(f"الجهاز الإداري هو «{current['admin_pc_name']}». يجب أن يتخلى عن الدور من جهازه أولاً.")
     base = Path(folder) / SUBDIR
     base.mkdir(parents=True, exist_ok=True)
-    (base / ADMIN_FILE).write_text(json.dumps({"pc_id": cfg["pc_id"], "pc_name": cfg["pc_name"],
-                                               "since": timezone.now().isoformat()}, ensure_ascii=False),
-                                   encoding="utf-8")
+    if not current["admin_pc_id"]:
+        # Exclusive create: if two PCs press the button at the same moment, only one wins.
+        try:
+            with open(base / ADMIN_FILE, "x", encoding="utf-8") as fh:
+                json.dump({"pc_id": cfg["pc_id"], "pc_name": cfg["pc_name"],
+                           "since": timezone.now().isoformat()}, fh, ensure_ascii=False)
+        except FileExistsError:
+            pass
     cfg.update(read_admin(folder))
+    cfg["ever_shared"] = True
+    save_config(cfg)
+    if cfg["admin_pc_id"] != cfg["pc_id"]:
+        raise ValueError(f"الجهاز الإداري هو «{cfg['admin_pc_name']}»")
+    return
     save_config(cfg)
 
 

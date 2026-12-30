@@ -406,3 +406,53 @@ class AdminPcTests(TestCase):
         self.client.post(f"/approvals/restore/{entry.pk}/")
         self.mem.refresh_from_db()
         self.assertEqual(self.mem.phone, "")
+
+
+@override_settings(DATA_DIR=TMP, MEDIA_ROOT=TMP / "archive", ARCHIVE_DIR=TMP / "archive")
+class AdminGapTests(TestCase):
+    def setUp(self):
+        import shutil
+        from core import sync
+        self.sync = sync
+        self.share = TMP / "share-gap"
+        shutil.rmtree(self.share, ignore_errors=True)
+        (self.share / sync.SUBDIR).mkdir(parents=True)
+
+    def _cfg(self, **kw):
+        cfg = self.sync.load_config()
+        cfg.update(kw)
+        self.sync.save_config(cfg)
+        return cfg
+
+    def test_cannot_claim_without_reachable_folder(self):
+        self._cfg(folder="", admin_pc_id="", ever_shared=False)
+        with self.assertRaises(ValueError):
+            self.sync.claim_admin()
+        self._cfg(folder=str(TMP / "unplugged"))
+        with self.assertRaises(ValueError):
+            self.sync.claim_admin()
+
+    def test_pc_that_shared_before_is_not_admin_without_folder(self):
+        self._cfg(folder="", admin_pc_id="", ever_shared=True)
+        self.assertFalse(self.sync.is_admin_pc())
+
+    def test_archiving_from_a_non_admin_pc_is_refused_on_import(self):
+        import json
+        self._cfg(folder=str(self.share), admin_pc_id="", ever_shared=True)
+        (self.share / self.sync.SUBDIR / self.sync.ADMIN_FILE).write_text(
+            json.dumps({"pc_id": "admin-pc", "pc_name": "المدير"}), encoding="utf-8")
+        mem = m.Member.objects.create(full_name="عضو", department=m.Department.objects.first())
+        snap = self.sync.build_snapshot(self.sync.load_config())
+        row = snap["tables"]["member"][0]
+        row["fields"]["is_archived"] = True
+        row["updated_at"] = "2099-01-01T00:00:00+00:00"
+        snap.update(pc_id="other-pc", pc_name="جهاز 3", tables={"member": [row]}, deletions=[])
+        rep = self.sync.Report()
+        self.sync._import_snapshot(snap, str(self.share), rep)
+        mem.refresh_from_db()
+        self.assertFalse(mem.is_archived)
+        # the same change written by the administrative PC is accepted
+        snap["pc_id"] = "admin-pc"
+        self.sync._import_snapshot(snap, str(self.share), rep)
+        mem.refresh_from_db()
+        self.assertTrue(mem.is_archived)
