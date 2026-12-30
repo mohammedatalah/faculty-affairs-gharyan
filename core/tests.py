@@ -456,3 +456,10 @@ class AdminGapTests(TestCase):
         self.sync._import_snapshot(snap, str(self.share), rep)
         mem.refresh_from_db()
         self.assertTrue(mem.is_archived)
+
+
+class HelpPageTests(TestCase):
+    def test_help_page(self):
+        r = self.client.get("/help/")
+        self.assertContains(r, "الإعداد لأول مرة")
+        self.assertContains(r, "الجهاز الإداري")

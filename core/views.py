@@ -573,7 +573,7 @@ def backup_download(request, name):
 
 
 # ------------------------------------------------------------------ import
-IMPORT_COLUMNS = ["الاسم", "القسم", "الصفة", "المؤهل", "الجهة المانحة", "البلد", "سنة الحصول",
+IMPORT_COLUMNS = ["الاسم", "القسم", "المؤهل", "الجهة المانحة", "البلد", "سنة الحصول",
                   "الدرجة العلمية", "سنة التعيين", "التخصص", "الهاتف"]
 QUAL_MAP = {"دكتوراه": "phd", "ماجستير": "master", "بكالوريوس": "bachelor", "ليسانس": "licentiate",
             "دبلوم عالي": "diploma", "دبلوم عال": "diploma"}
@@ -766,3 +766,8 @@ def restore_edit(request, pk):
     elif obj is None:
         messages.error(request, "السجل لم يعد موجوداً")
     return redirect("approvals")
+
+
+@login_required
+def help_page(request):
+    return render(request, "help.html")

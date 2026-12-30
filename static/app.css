@@ -142,6 +142,9 @@ tr.late td{background:var(--bad-bg)!important}tr.soon td{background:var(--warn-b
 .changes{font-size:13px;color:#46544b;max-width:520px}
 code{background:var(--surface-2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;direction:ltr;unicode-bidi:embed;font-size:13px}
 .print-head{display:none}
+.help section{scroll-margin-top:90px}.help ul,.help ol{padding-inline-start:22px}.help li{margin:5px 0}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.toc b{margin-inline-end:6px}
+.faq dt{font-weight:600;margin-top:12px;color:var(--green-800)}.faq dd{margin:4px 0 0}
 
 @media print{
   .no-print,.side,.topbar,.tabs,.filters,.btn{display:none!important}
